@@ -22,6 +22,7 @@ interface ProfileHeroCardProps {
   pinnedCount?: number;
   isOwner?: boolean;
   previewMode?: boolean;
+  isCeoOverride?: boolean;
   copied?: boolean;
   onShare?: () => void;
   onOpenPass?: () => void;
@@ -47,6 +48,7 @@ export default function ProfileHeroCard({
   pinnedCount = 0,
   isOwner = false,
   previewMode = false,
+  isCeoOverride,
   copied = false,
   onShare,
   onOpenPass,
@@ -62,9 +64,14 @@ export default function ProfileHeroCard({
     setBannerBroken(false);
   }, [profile.banner_url]);
 
-  const isCeo = isCeoAccount({
-    username: profile.username,
-  });
+  const isCeo =
+    typeof isCeoOverride === "boolean"
+      ? isCeoOverride
+      : isCeoAccount({
+          userId: profile.id,
+          username: profile.username,
+          telegramId: profile.telegram_id,
+        }) && (profile.id === "ceo-kazumaiq" || profile.equipped_badge === "ceo_founder");
 
   const safeTitle =
     profile.equipped_title && (isCeo || !isCeoOnlyTitle(profile.equipped_title))

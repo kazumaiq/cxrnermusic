@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { CxrnerProfile, MusicRole, ProfileCompletionResult } from "@/lib/ecosystemTypes";
 import {
+  CEO_USERNAME,
   COSMETIC_FRAMES,
   COSMETIC_EFFECTS,
   COSMETIC_TITLES,
@@ -75,9 +76,24 @@ export default function ProfileEditorClient({
   const [showMobilePreview, setShowMobilePreview] = useState(true);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  const isCeoSovereign = isCeoAccount({
+    email: userEmail,
+    telegramId: profile.telegram_id,
+  });
+
   // Form State
   const [displayName, setDisplayName] = useState(profile.display_name || "");
-  const [username, setUsername] = useState(profile.username || "");
+  const [username, setUsername] = useState(() => {
+    const initU = (profile.username || "").trim();
+    if (!isCeoSovereign && initU.toLowerCase() === CEO_USERNAME) {
+      const fromDisplay = (profile.display_name || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "")
+        .slice(0, 24);
+      return fromDisplay.length >= 3 && fromDisplay !== CEO_USERNAME ? fromDisplay : "";
+    }
+    return initU;
+  });
   const [avatarUrl, setAvatarUrl] = useState(profile.avatar_url || "");
   const [bannerUrl, setBannerUrl] = useState(profile.banner_url || "");
   const [bio, setBio] = useState(profile.bio || "");
@@ -113,11 +129,6 @@ export default function ProfileEditorClient({
   const [telegramUrl, setTelegramUrl] = useState(
     profile.social_links?.find((l) => l.platform.toLowerCase() === "telegram")?.url || ""
   );
-
-  const isCeoSovereign = isCeoAccount({
-    username: profile.username,
-    email: userEmail,
-  });
 
   // Cosmetic Equips (strip any CEO-only item for non-CEO accounts)
   const [equippedFrame, setEquippedFrame] = useState(
@@ -164,12 +175,37 @@ export default function ProfileEditorClient({
     return { musicLinks, socialLinks };
   };
 
+  const cleanTypedUsername = useMemo(
+    () =>
+      username
+        .toLowerCase()
+        .trim()
+        .replace(/^@+/, "")
+        .replace(/[^a-z0-9_-]/g, "")
+        .slice(0, 24),
+    [username]
+  );
+
+  const hasInvalidUsernameChars = useMemo(() => {
+    const stripped = username.trim().replace(/^@+/, "");
+    return stripped.length > 0 && /[^a-zA-Z0-9_-]/.test(stripped);
+  }, [username]);
+
+  const isReservedCeoTagAttempt = !isCeoSovereign && cleanTypedUsername === CEO_USERNAME;
+
   const livePreviewProfile: CxrnerProfile = useMemo(() => {
     const { musicLinks, socialLinks } = buildLinkArrays();
+    const previewUsername = isCeoSovereign
+      ? CEO_USERNAME
+      : cleanTypedUsername && cleanTypedUsername !== CEO_USERNAME
+      ? cleanTypedUsername
+      : profile.username && profile.username !== CEO_USERNAME
+      ? profile.username
+      : "artist";
     return {
       ...profile,
       display_name: displayName || profile.display_name,
-      username: username || profile.username,
+      username: previewUsername,
       avatar_url: avatarUrl || null,
       banner_url: bannerUrl || null,
       bio: bio || null,
@@ -182,11 +218,17 @@ export default function ProfileEditorClient({
       equipped_frame: equippedFrame || null,
       equipped_effect: equippedEffect || null,
       equipped_title: equippedTitle || null,
+      equipped_badge: isCeoSovereign
+        ? "ceo_founder"
+        : profile.is_artist_verified
+        ? "verified"
+        : null,
     };
   }, [
     profile,
+    isCeoSovereign,
     displayName,
-    username,
+    cleanTypedUsername,
     avatarUrl,
     bannerUrl,
     bio,
@@ -230,10 +272,30 @@ export default function ProfileEditorClient({
   };
 
   const handleSave = async () => {
-    setSaving(true);
     setMessage(null);
 
+    if (!isCeoSovereign) {
+      if (cleanTypedUsername.length < 3) {
+        setMessage({
+          type: "error",
+          text: hasInvalidUsernameChars
+            ? "В юзернейме можно использовать только латинские буквы (a-z), цифры, _ и - (минимум 3 символа)."
+            : "Укажите уникальный username длиной от 3 до 24 символов (латиница a-z, цифры, _ или -).",
+        });
+        return;
+      }
+      if (cleanTypedUsername === CEO_USERNAME) {
+        setMessage({
+          type: "error",
+          text: "Юзернейм @kazumaiq зарезервирован за основателем (CEO) CXRNER MUSIC. Выберите свой уникальный тег.",
+        });
+        return;
+      }
+    }
+
+    setSaving(true);
     const { musicLinks, socialLinks } = buildLinkArrays();
+    const targetUsername = isCeoSovereign ? CEO_USERNAME : cleanTypedUsername;
 
     try {
       const res = await fetch("/api/cabinet/profile", {
@@ -241,7 +303,7 @@ export default function ProfileEditorClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName,
-          username,
+          username: targetUsername,
           avatarUrl,
           bannerUrl,
           bio,
@@ -267,10 +329,11 @@ export default function ProfileEditorClient({
       setProfile(data.profile);
       setCompletion(data.completion);
       if (data.profile) {
-        setUsername(data.profile.username || username);
+        setUsername(data.profile.username || targetUsername);
         setDisplayName(data.profile.display_name || "");
         setAvatarUrl(data.profile.avatar_url || "");
         setBannerUrl(data.profile.banner_url || "");
+        setBio(data.profile.bio || "");
         if (data.profile.privacy_settings) {
           setPrivacy(data.profile.privacy_settings);
         }
@@ -283,7 +346,10 @@ export default function ProfileEditorClient({
           text: "Профиль сохранён! Разблокированы новые награды и начислены CXP!",
         });
       } else {
-        setMessage({ type: "success", text: "Изменения сохранены и уже видны в публичном профиле!" });
+        setMessage({
+          type: "success",
+          text: `Изменения сохранены! Ваш публичный профиль: @${data.profile?.username || targetUsername}`,
+        });
       }
     } catch {
       setMessage({ type: "error", text: "Ошибка сети при сохранении" });
@@ -443,10 +509,14 @@ export default function ProfileEditorClient({
               Живой предпросмотр твоей карточки CXRNER ID
             </span>
             <span className="font-mono text-[10px] text-[#00F0FF]">
-              cxrnermusic.vercel.app/profile/{username || profile.username}
+              cxrnermusic.vercel.app/profile/{livePreviewProfile.username}
             </span>
           </div>
-          <ProfileHeroCard profile={livePreviewProfile} previewMode />
+          <ProfileHeroCard
+            profile={livePreviewProfile}
+            previewMode
+            isCeoOverride={isCeoSovereign}
+          />
         </div>
       )}
 
@@ -512,7 +582,7 @@ export default function ProfileEditorClient({
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Например: KAZUMA"
+                  placeholder={isCeoSovereign ? "KAZUMA" : "Например: Neimeks"}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-[#B46BFF] text-white text-sm outline-none transition"
                 />
               </div>
@@ -527,12 +597,34 @@ export default function ProfileEditorClient({
                   </span>
                   <input
                     type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="kazumaiq"
-                    className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-[#B46BFF] text-white text-sm outline-none font-mono transition"
+                    value={isCeoSovereign ? CEO_USERNAME : username}
+                    readOnly={isCeoSovereign}
+                    onChange={(e) =>
+                      setUsername(e.target.value.replace(/^@+/, "").replace(/\s+/g, ""))
+                    }
+                    placeholder={isCeoSovereign ? "kazumaiq" : "your_artist_tag"}
+                    className={`w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-black/50 border text-white text-sm outline-none font-mono transition ${
+                      isReservedCeoTagAttempt || hasInvalidUsernameChars
+                        ? "border-rose-500/60 focus:border-rose-400"
+                        : "border-white/15 focus:border-[#B46BFF]"
+                    } ${isCeoSovereign ? "opacity-75 cursor-not-allowed" : ""}`}
                   />
                 </div>
+                {!isCeoSovereign && (
+                  <p
+                    className={`mt-1.5 text-[11px] font-mono ${
+                      isReservedCeoTagAttempt || hasInvalidUsernameChars
+                        ? "text-rose-300"
+                        : "text-[#D9D9E2]/50"
+                    }`}
+                  >
+                    {isReservedCeoTagAttempt
+                      ? "Тег @kazumaiq зарезервирован за CEO лейбла. Укажите свой уникальный тег."
+                      : hasInvalidUsernameChars
+                      ? `Недопустимые символы будут убраны -> @${cleanTypedUsername || "..."}`
+                      : "Латиница a-z, цифры, _ или - (от 3 до 24 символов)"}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -934,17 +1026,35 @@ export default function ProfileEditorClient({
         </div>
       )}
 
-      {/* Persistent Bottom Save Button */}
-      <div className="flex justify-end pt-2">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="btn-energy inline-flex items-center gap-2 px-7 py-3 rounded-full font-mono text-xs uppercase tracking-wider font-bold cursor-pointer shadow-lg"
-        >
-          <Save className="w-4 h-4" />
-          <span>{saving ? "Сохранение..." : "Сохранить изменения профиля"}</span>
-        </button>
+      {/* Persistent Bottom Save Bar + Visible Feedback */}
+      <div className="space-y-3 pt-2">
+        {message && (
+          <div
+            className={`p-4 rounded-2xl border flex items-center gap-3 font-sans text-xs sm:text-sm ${
+              message.type === "success"
+                ? "bg-emerald-500/12 border-emerald-500/40 text-emerald-200"
+                : "bg-rose-500/12 border-rose-500/40 text-rose-200"
+            }`}
+          >
+            {message.type === "success" ? (
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" />
+            )}
+            <span>{message.text}</span>
+          </div>
+        )}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="btn-energy inline-flex items-center gap-2 px-7 py-3 rounded-full font-mono text-xs uppercase tracking-wider font-bold cursor-pointer shadow-lg"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? "Сохранение..." : "Сохранить изменения профиля"}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

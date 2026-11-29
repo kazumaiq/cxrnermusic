@@ -27,6 +27,8 @@ import type {
 import {
   ACHIEVEMENTS_CATALOG,
   CEO_EMAIL,
+  CEO_EMAILS,
+  CEO_TELEGRAM_ID,
   CEO_USERNAME,
   DROP_CASES,
   DROP_SPECIMENS,
@@ -330,20 +332,130 @@ function toDbProfileRow(p: CxrnerProfile) {
   };
 }
 
+const CEO_DEFAULT_BIO =
+  "Founder & CEO экосистемы CXRNER MUSIC. Владелец независимого рекорд-лейбла, глобальной дистрибуции на 150+ площадок и главный архитектор CXRNER LINK & CXRNER DROP.";
+
+/**
+ * Authoritative server-side CEO verification.
+ * NEVER grants CEO privileges from a mutable `username` field alone — requires verified CEO email,
+ * verified CEO Telegram ID (881379104), or the synthetic fallback ID `ceo-kazumaiq`.
+ */
+function isVerifiedCeoVault(
+  vault?: Record<string, any> | null,
+  explicitEmail?: string | null,
+  userId?: string | null
+): boolean {
+  if (userId === "ceo-kazumaiq") return true;
+
+  const envCeoEmail = String(process.env.CEO_EMAIL || "").trim().toLowerCase();
+  const candidates = [explicitEmail, vault?.email, vault?.contact_email];
+  for (const raw of candidates) {
+    const email = String(raw || "").trim().toLowerCase();
+    if (!email) continue;
+    if (
+      (CEO_EMAILS as readonly string[]).includes(email) ||
+      (envCeoEmail && email === envCeoEmail)
+    ) {
+      return true;
+    }
+  }
+
+  const tgCandidates = [
+    vault?.telegram_id,
+    (vault?.cxrner_id as any)?.telegram_id,
+  ];
+  for (const rawTg of tgCandidates) {
+    const tgId = String(rawTg || "").trim();
+    if (tgId && tgId === CEO_TELEGRAM_ID) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function deriveCleanNonCeoUsername(params: {
+  displayName?: string | null;
+  artistName?: string | null;
+  telegramUsername?: string | null;
+  email?: string | null;
+  userId: string;
+  takenUsernames?: Set<string>;
+}): string {
+  const blocked = new Set([
+    CEO_USERNAME,
+    "kazuma",
+    "cxrnerartist",
+    "cxrner_artist",
+    "cxrneruser",
+    "cxrner_user",
+    "artist",
+  ]);
+  const rawCandidates = [
+    params.telegramUsername,
+    params.displayName,
+    params.artistName,
+    params.email ? String(params.email).split("@")[0] : null,
+  ];
+
+  for (const raw of rawCandidates) {
+    if (!raw) continue;
+    const clean = sanitizeUsername(String(raw));
+    if (clean.length >= 3 && !blocked.has(clean)) {
+      if (!params.takenUsernames || !params.takenUsernames.has(clean)) {
+        return clean;
+      }
+      const suffixed = `${clean.slice(0, 19)}_${params.userId.replace(/[^a-z0-9]/gi, "").slice(0, 4).toLowerCase()}`;
+      if (!params.takenUsernames.has(suffixed)) {
+        return suffixed;
+      }
+    }
+  }
+
+  const fallback = `artist_${params.userId.replace(/[^a-z0-9]/gi, "").slice(0, 6).toLowerCase() || "0001"}`;
+  return fallback;
+}
+
+function isProfilePollutedByCeoBug(
+  profile: Partial<CxrnerProfile> | null | undefined,
+  cabinetProfile?: Record<string, any> | null
+): boolean {
+  if (!profile && !cabinetProfile) return false;
+  return (
+    sanitizeUsername(String(profile?.username || "")) === CEO_USERNAME ||
+    sanitizeUsername(String(cabinetProfile?.username || "")) === CEO_USERNAME ||
+    sanitizeUsername(String((cabinetProfile?.cxrner_id as any)?.username || "")) === CEO_USERNAME ||
+    profile?.equipped_badge === "ceo_founder" ||
+    profile?.equipped_frame === "frame-ceo-sovereign" ||
+    profile?.equipped_effect === "effect-ceo-crown" ||
+    isCeoOnlyTitle(profile?.equipped_title)
+  );
+}
+
 function hydrateProfileWithCabinet(
   baseProfile: CxrnerProfile | null,
   cabinetProfile: Record<string, any> | null,
-  userId: string
+  userId: string,
+  explicitEmail?: string | null,
+  takenUsernames?: Set<string>
 ): CxrnerProfile | null {
   const storedIdProfile = (cabinetProfile?.cxrner_id as CxrnerProfile | undefined) || null;
-  const tgId = cabinetProfile?.telegram_id
+  const isCeo = isVerifiedCeoVault(cabinetProfile, explicitEmail, userId);
+
+  const rawTgId = cabinetProfile?.telegram_id
     ? String(cabinetProfile.telegram_id)
     : storedIdProfile?.telegram_id || baseProfile?.telegram_id || null;
-  const tgUser =
+  const tgId = !isCeo && rawTgId === "1" ? null : rawTgId;
+
+  const rawTgUser =
     cabinetProfile?.telegram_username ||
     storedIdProfile?.telegram_username ||
     baseProfile?.telegram_username ||
     null;
+  const tgUser =
+    !isCeo && sanitizeUsername(String(rawTgUser || "")) === CEO_USERNAME
+      ? null
+      : rawTgUser;
 
   // Choose whichever persisted copy was updated more recently
   let chosen = baseProfile || storedIdProfile;
@@ -355,6 +467,8 @@ function hydrateProfileWithCabinet(
 
   if (!chosen) return null;
 
+  const wasPolluted = !isCeo && isProfilePollutedByCeoBug(chosen, cabinetProfile);
+
   const verStatus = (cabinetProfile?.ecosystem_verification as CxrnerArtistVerification | undefined)?.status;
   const artVerStatus = (cabinetProfile?.ecosystem_artist_profile as CxrnerArtistProfile | undefined)?.verification_status;
   const isVerifiedFromVault =
@@ -362,21 +476,73 @@ function hydrateProfileWithCabinet(
       ? true
       : verStatus === "rejected" || verStatus === "not_verified" || artVerStatus === "not_verified"
       ? false
+      : wasPolluted
+      ? false
       : Boolean(chosen.is_artist_verified);
+
+  const rawDisplayName =
+    chosen.display_name ||
+    cabinetProfile?.artist_name ||
+    cabinetProfile?.display_name ||
+    "CXRNER Artist";
+  const cleanDisplayName =
+    wasPolluted && rawDisplayName === "KAZUMA"
+      ? cabinetProfile?.artist_name && cabinetProfile.artist_name !== "KAZUMA"
+        ? cabinetProfile.artist_name
+        : "CXRNER Artist"
+      : rawDisplayName;
+
+  const cleanUsername =
+    !isCeo && (!chosen.username || sanitizeUsername(chosen.username) === CEO_USERNAME)
+      ? deriveCleanNonCeoUsername({
+          displayName: cleanDisplayName,
+          artistName: cabinetProfile?.artist_name,
+          telegramUsername: tgUser,
+          email: explicitEmail || cabinetProfile?.email || cabinetProfile?.contact_email,
+          userId: chosen.id || userId,
+          takenUsernames,
+        })
+      : chosen.username;
+
+  const cleanAvatar =
+    wasPolluted && chosen.avatar_url === "/logo.png"
+      ? cabinetProfile?.avatar_url && cabinetProfile.avatar_url !== "/logo.png"
+        ? cabinetProfile.avatar_url
+        : null
+      : chosen.avatar_url ?? cabinetProfile?.avatar_url ?? null;
+
+  const cleanBio =
+    wasPolluted && chosen.bio === CEO_DEFAULT_BIO ? null : chosen.bio;
+
+  const cleanCity =
+    wasPolluted && chosen.city === "MOSCOW // GLOBAL" ? null : chosen.city;
+
+  const cleanSocialLinks = wasPolluted
+    ? (chosen.social_links || []).filter(
+        (l) => !(l.platform === "Telegram" && l.url === "https://t.me/cxrnermusic")
+      )
+    : chosen.social_links || [];
+
+  const cleanMusicLinks = wasPolluted
+    ? (chosen.music_links || []).filter(
+        (l) => l.url !== "/link" && l.url !== "/drop"
+      )
+    : chosen.music_links || [];
 
   const merged: CxrnerProfile = {
     ...chosen,
     id: chosen.id || userId,
+    username: cleanUsername,
     telegram_id: tgId,
     telegram_username: tgUser,
-    telegram_linked: Boolean(tgId || chosen.telegram_linked),
+    telegram_linked: wasPolluted ? Boolean(tgId) : Boolean(tgId || chosen.telegram_linked),
     is_artist_verified: isVerifiedFromVault,
-    display_name:
-      chosen.display_name ||
-      cabinetProfile?.artist_name ||
-      cabinetProfile?.display_name ||
-      "CXRNER Artist",
-    avatar_url: chosen.avatar_url ?? cabinetProfile?.avatar_url ?? null,
+    display_name: cleanDisplayName,
+    avatar_url: cleanAvatar,
+    bio: cleanBio,
+    city: cleanCity,
+    social_links: cleanSocialLinks,
+    music_links: cleanMusicLinks,
     privacy_settings: {
       is_public: chosen.privacy_settings?.is_public ?? true,
       show_inventory: chosen.privacy_settings?.show_inventory ?? true,
@@ -387,14 +553,7 @@ function hydrateProfileWithCabinet(
     },
   };
 
-  merged.completion_percentage = calculateProfileCompletion(merged).total;
-
-  if (
-    isCeoAccount({
-      username: merged.username || cabinetProfile?.username,
-      email: cabinetProfile?.email || cabinetProfile?.contact_email,
-    })
-  ) {
+  if (isCeo) {
     return elevateCeoProfile(merged, cabinetProfile);
   }
 
@@ -405,9 +564,26 @@ function hydrateProfileWithCabinet(
   if (merged.equipped_badge === "ceo_founder") {
     merged.equipped_badge = merged.is_artist_verified ? "verified" : null;
   }
-  merged.pinned_achievements = (merged.pinned_achievements || []).filter(
+  if (merged.equipped_background === "sovereign_obsidian_gold") {
+    merged.equipped_background = null;
+  }
+  if (wasPolluted && merged.equipped_showcase_item === "spec_mythic_core") {
+    merged.equipped_showcase_item = null;
+  }
+
+  let safePinnedAch = (merged.pinned_achievements || []).filter(
     (k) => k !== "FOUNDER_SOVEREIGN"
   );
+  if (wasPolluted && safePinnedAch.length >= ACHIEVEMENTS_CATALOG.length - 1) {
+    const unlockedVaultSet = new Set<string>(
+      Array.isArray(cabinetProfile?.ecosystem_achievements)
+        ? cabinetProfile.ecosystem_achievements.map((a: any) => String(a.achievement_key || ""))
+        : []
+    );
+    safePinnedAch = safePinnedAch.filter((k) => unlockedVaultSet.has(k));
+  }
+  merged.pinned_achievements = safePinnedAch;
+  merged.completion_percentage = calculateProfileCompletion(merged).total;
 
   return merged;
 }
@@ -591,11 +767,7 @@ export async function getCxpWallet(userId: string): Promise<CxpWallet> {
     ]);
 
     const vaultWallet = (vault?.ecosystem_wallet as CxpWallet | undefined) || null;
-    const isCeoVault = isCeoAccount({
-      username: vault?.username || (vault?.cxrner_id as any)?.username,
-      email: vault?.email || vault?.contact_email,
-      badge: (vault?.cxrner_id as any)?.equipped_badge,
-    });
+    const isCeoVault = isVerifiedCeoVault(vault, undefined, userId);
 
     if (isCeoVault) {
       const currentBal = vaultWallet?.balance ?? tableWallet?.balance ?? 0;
@@ -618,6 +790,36 @@ export async function getCxpWallet(userId: string): Promise<CxpWallet> {
         ]);
         return ceoWallet;
       }
+    } else if (
+      (vaultWallet && vaultWallet.total_earned === 99999) ||
+      (tableWallet && tableWallet.total_earned === 99999)
+    ) {
+      // Auto-heal wallet if a non-CEO account previously received 99,999 CXP due to CEO username bug
+      const txs = Array.isArray(vault?.ecosystem_transactions)
+        ? (vault.ecosystem_transactions as CxpTransaction[])
+        : [];
+      const realEarned = txs
+        .filter((t) => t.amount > 0 && t.amount < 50000)
+        .reduce((acc, t) => acc + t.amount, 0);
+      const earned = Math.max(100, realEarned || 100);
+      const spent = vaultWallet?.total_spent ?? tableWallet?.total_spent ?? 0;
+      const repairedWallet: CxpWallet = {
+        user_id: userId,
+        balance: Math.max(0, earned - spent),
+        total_earned: earned,
+        total_spent: spent,
+        updated_at: new Date().toISOString(),
+      };
+      await Promise.allSettled([
+        writeCabinetVault(userId, (prev) => ({
+          ...prev,
+          ecosystem_wallet: repairedWallet,
+        })),
+        runOptionalTableQuery("cxrner_cxp_wallet", () =>
+          db.from("cxrner_cxp_wallet").upsert(repairedWallet)
+        ),
+      ]);
+      return repairedWallet;
     }
 
     if (!tableErr && tableWallet && vaultWallet) {
@@ -943,10 +1145,7 @@ export async function getUserAchievements(
     ]);
 
     if (!isCeo && vault) {
-      isCeo = isCeoAccount({
-        username: vault.username || (vault.cxrner_id as any)?.username,
-        email: vault.email || vault.contact_email,
-      });
+      isCeo = isVerifiedCeoVault(vault, undefined, userId);
     }
 
     if (Array.isArray(tableRes.data)) {
@@ -1001,10 +1200,7 @@ export async function unlockAchievement(params: {
     let isCeo = userId === "ceo-kazumaiq";
     if (!isCeo && db) {
       const vault = await readCabinetVault(userId, db);
-      isCeo = isCeoAccount({
-        username: vault?.username || (vault?.cxrner_id as any)?.username,
-        email: vault?.email || vault?.contact_email,
-      });
+      isCeo = isVerifiedCeoVault(vault, undefined, userId);
     }
     if (!isCeo) return { ok: false, alreadyUnlocked: false };
   }
@@ -1252,77 +1448,321 @@ export function sanitizeUsername(raw: string): string {
     .slice(0, 24);
 }
 
+let lastCeoPollutionSweepAt = 0;
+let activeCeoPollutionSweep: Promise<void> | null = null;
+
+async function syncProfileTableSafe(db: SupabaseClient, profile: CxrnerProfile): Promise<void> {
+  if (isTableKnownMissing("cxrner_profiles")) return;
+  const row = toDbProfileRow(profile);
+  const { error } = await db.from("cxrner_profiles").upsert(row);
+  if (!error) return;
+  if (markIfTableMissing("cxrner_profiles", error)) return;
+
+  // Handle legacy migration 006 schema where PK is `user_id` instead of `id`
+  if (String(error.message || "").includes("column") && String(error.message || "").includes("id")) {
+    await db
+      .from("cxrner_profiles")
+      .upsert(
+        {
+          user_id: profile.id,
+          username: profile.username,
+          display_name: profile.display_name,
+          avatar_url: profile.avatar_url || "",
+          banner_url: profile.banner_url || "",
+          bio: profile.bio || "",
+          country: profile.country || "RU",
+          city: profile.city || "",
+          genres: Array.isArray(profile.genres) ? profile.genres : [],
+          roles: Array.isArray(profile.music_roles) ? profile.music_roles : [],
+          telegram_id: profile.telegram_id || null,
+          telegram_username: profile.telegram_username || null,
+          telegram_linked: Boolean(profile.telegram_linked),
+          is_artist_verified: Boolean(profile.is_artist_verified),
+          completion_percentage: profile.completion_percentage || 0,
+          updated_at: profile.updated_at,
+        },
+        { onConflict: "user_id" }
+      );
+  }
+}
+
+export async function repairAllPollutedCeoProfilesOnce(): Promise<void> {
+  const now = Date.now();
+  if (now - lastCeoPollutionSweepAt < 3 * 60 * 1000) {
+    if (activeCeoPollutionSweep) await activeCeoPollutionSweep;
+    return;
+  }
+  if (activeCeoPollutionSweep) {
+    await activeCeoPollutionSweep;
+    return;
+  }
+
+  activeCeoPollutionSweep = (async () => {
+    try {
+      const { client: db } = await getEcosystemDbClient();
+      if (!db) return;
+
+      const users = await listAllCabinetUsers(1000);
+      const takenUsernames = new Set<string>([CEO_USERNAME]);
+      for (const row of users) {
+        const p = row.profile || {};
+        const cid = p.cxrner_id as CxrnerProfile | undefined;
+        const u = sanitizeUsername(String(cid?.username || p.username || ""));
+        if (u && u !== CEO_USERNAME) {
+          takenUsernames.add(u);
+        }
+      }
+
+      for (const row of users) {
+        const p = row.profile || {};
+        if (isVerifiedCeoVault(p, undefined, row.user_id)) continue;
+
+        const cid = (p.cxrner_id as CxrnerProfile | undefined) || null;
+        if (!isProfilePollutedByCeoBug(cid, p)) continue;
+
+        const baseForRepair: CxrnerProfile = cid || {
+          id: row.user_id,
+          username: "",
+          display_name: p.display_name || p.artist_name || "CXRNER Artist",
+          avatar_url: p.avatar_url || null,
+          banner_url: null,
+          bio: null,
+          country: "RU",
+          city: null,
+          genres: [],
+          music_roles: ["Artist"],
+          social_links: [],
+          music_links: [],
+          telegram_id: p.telegram_id ? String(p.telegram_id) : null,
+          telegram_username: p.telegram_username || null,
+          telegram_linked: Boolean(p.telegram_id),
+          is_artist_verified: false,
+          completion_percentage: 0,
+          completion_reward_80_claimed: false,
+          completion_reward_100_claimed: false,
+          privacy_settings: {
+            is_public: true,
+            show_inventory: true,
+            show_stats: true,
+            show_referrals: true,
+            show_music: true,
+            show_in_leaderboard: true,
+          },
+          pinned_achievements: [],
+          pinned_items: [],
+          is_banned: false,
+          created_at: row.updated_at,
+          updated_at: new Date().toISOString(),
+        };
+
+        const repaired = hydrateProfileWithCabinet(
+          baseForRepair,
+          p,
+          row.user_id,
+          undefined,
+          takenUsernames
+        );
+        if (!repaired) continue;
+
+        takenUsernames.add(repaired.username);
+        const nowIso = new Date().toISOString();
+        repaired.updated_at = nowIso;
+
+        await writeCabinetVault(row.user_id, (prev) => ({
+          ...prev,
+          username: repaired.username,
+          display_name: repaired.display_name,
+          cxrner_id: repaired,
+        }));
+        await syncProfileTableSafe(db, repaired);
+      }
+
+      // Also clean any orphan non-CEO row in cxrner_profiles holding @kazumaiq
+      if (!isTableKnownMissing("cxrner_profiles")) {
+        const { data: profRows, error: profErr } = await db
+          .from("cxrner_profiles")
+          .select("*")
+          .ilike("username", CEO_USERNAME)
+          .limit(20);
+        if (profErr) {
+          markIfTableMissing("cxrner_profiles", profErr);
+        } else if (Array.isArray(profRows)) {
+          for (const pr of profRows as any[]) {
+            const rowUid = String(pr.id || pr.user_id || "");
+            if (!rowUid) continue;
+            const vault = await readCabinetVault(rowUid, db);
+            if (isVerifiedCeoVault(vault, undefined, rowUid)) continue;
+
+            const repairedUsername = deriveCleanNonCeoUsername({
+              displayName: pr.display_name,
+              artistName: vault?.artist_name,
+              telegramUsername: pr.telegram_username,
+              email: vault?.email || vault?.contact_email,
+              userId: rowUid,
+              takenUsernames,
+            });
+            takenUsernames.add(repairedUsername);
+
+            if (pr.id) {
+              await db
+                .from("cxrner_profiles")
+                .update({
+                  username: repairedUsername,
+                  equipped_badge: null,
+                  equipped_frame: null,
+                  equipped_effect: null,
+                  equipped_title: null,
+                })
+                .eq("id", pr.id);
+            } else if (pr.user_id) {
+              await db
+                .from("cxrner_profiles")
+                .update({ username: repairedUsername })
+                .eq("user_id", pr.user_id);
+            }
+          }
+        }
+      }
+
+      lastCeoPollutionSweepAt = Date.now();
+    } catch (err: any) {
+      console.warn("[ecosystemDb] repairAllPollutedCeoProfilesOnce note:", err?.message);
+    } finally {
+      activeCeoPollutionSweep = null;
+    }
+  })();
+
+  await activeCeoPollutionSweep;
+}
+
 export async function getProfileByUsername(username: string): Promise<CxrnerProfile | null> {
   const clean = sanitizeUsername(username);
   if (!clean) return null;
 
+  await repairAllPollutedCeoProfilesOnce();
+
   const { client: db } = await getEcosystemDbClient();
   if (db) {
-    const { data: tableProf, error } = await db
-      .from("cxrner_profiles")
-      .select("*")
-      .ilike("username", clean)
-      .maybeSingle();
+    if (!isTableKnownMissing("cxrner_profiles")) {
+      const { data: tableRows, error } = await db
+        .from("cxrner_profiles")
+        .select("*")
+        .ilike("username", clean)
+        .limit(10);
 
-    if (!error && tableProf) {
-      const vault = await readCabinetVault(tableProf.id, db);
-      return hydrateProfileWithCabinet(tableProf as CxrnerProfile, vault, tableProf.id);
+      if (error) {
+        markIfTableMissing("cxrner_profiles", error);
+      } else if (Array.isArray(tableRows) && tableRows.length > 0) {
+        for (const rawRow of tableRows as any[]) {
+          const rowId = String(rawRow.id || rawRow.user_id || "");
+          if (!rowId) continue;
+          const vault = await readCabinetVault(rowId, db);
+          if (clean === CEO_USERNAME && !isVerifiedCeoVault(vault, undefined, rowId)) {
+            continue;
+          }
+          const hydrated = hydrateProfileWithCabinet(
+            { ...(rawRow as CxrnerProfile), id: rowId },
+            vault,
+            rowId
+          );
+          if (hydrated && sanitizeUsername(hydrated.username) === clean) {
+            return hydrated;
+          }
+        }
+      }
     }
 
     // Search cxrner_cabinet_users vault across all registered users
-    const users = await listAllCabinetUsers(500);
+    const users = await listAllCabinetUsers(1000);
     for (const row of users) {
-      const p = row.profile;
+      const p = row.profile || {};
       const cid = p.cxrner_id as CxrnerProfile | undefined;
-      const candidateUsername = sanitizeUsername(cid?.username || p.username || "");
-      const candidateEmail = String(p.email || p.contact_email || "").trim().toLowerCase();
-      const matchesCeoLookup =
-        clean === CEO_USERNAME &&
-        (candidateUsername === CEO_USERNAME || candidateEmail === CEO_EMAIL);
+      const isRowCeo = isVerifiedCeoVault(p, undefined, row.user_id);
 
-      if (candidateUsername === clean || matchesCeoLookup) {
-        if (cid) {
-          return hydrateProfileWithCabinet(cid, p, row.user_id);
-        }
-        // Build fallback minimal profile so public link doesn't 404 for basic cabinet user
-        return hydrateProfileWithCabinet(
-          {
-            id: row.user_id,
-            username: matchesCeoLookup ? CEO_USERNAME : candidateUsername,
-            display_name: p.artist_name || p.display_name || "CXRNER Artist",
-            avatar_url: p.avatar_url || null,
-            banner_url: null,
-            bio: null,
-            country: "RU",
-            city: null,
-            genres: [],
-            music_roles: ["Artist"],
-            social_links: [],
-            music_links: [],
-            telegram_id: p.telegram_id ? String(p.telegram_id) : null,
-            telegram_username: p.telegram_username || null,
-            telegram_linked: Boolean(p.telegram_id),
-            is_artist_verified: false,
-            completion_percentage: 15,
-            completion_reward_80_claimed: false,
-            completion_reward_100_claimed: false,
-            privacy_settings: {
-              is_public: true,
-              show_inventory: true,
-              show_stats: true,
-              show_referrals: true,
-              show_music: true,
-              show_in_leaderboard: true,
-            },
-            pinned_achievements: [],
-            pinned_items: [],
-            is_banned: false,
-            created_at: row.updated_at,
-            updated_at: row.updated_at,
+      if (clean === CEO_USERNAME) {
+        if (!isRowCeo) continue;
+        const baseCeo: CxrnerProfile = cid || {
+          id: row.user_id,
+          username: CEO_USERNAME,
+          display_name: p.artist_name || p.display_name || "KAZUMA",
+          avatar_url: p.avatar_url || "/logo.png",
+          banner_url: null,
+          bio: null,
+          country: "RU",
+          city: null,
+          genres: [],
+          music_roles: ["Artist"],
+          social_links: [],
+          music_links: [],
+          telegram_id: p.telegram_id ? String(p.telegram_id) : null,
+          telegram_username: p.telegram_username || null,
+          telegram_linked: Boolean(p.telegram_id),
+          is_artist_verified: true,
+          completion_percentage: 100,
+          completion_reward_80_claimed: true,
+          completion_reward_100_claimed: true,
+          privacy_settings: {
+            is_public: true,
+            show_inventory: true,
+            show_stats: true,
+            show_referrals: true,
+            show_music: true,
+            show_in_leaderboard: true,
           },
-          p,
-          row.user_id
-        );
+          pinned_achievements: [],
+          pinned_items: [],
+          is_banned: false,
+          created_at: row.updated_at,
+          updated_at: row.updated_at,
+        };
+        return hydrateProfileWithCabinet(baseCeo, p, row.user_id);
+      }
+
+      if (isRowCeo) continue;
+
+      const hydratedCandidate = cid
+        ? hydrateProfileWithCabinet(cid, p, row.user_id)
+        : hydrateProfileWithCabinet(
+            {
+              id: row.user_id,
+              username: sanitizeUsername(p.username || ""),
+              display_name: p.artist_name || p.display_name || "CXRNER Artist",
+              avatar_url: p.avatar_url || null,
+              banner_url: null,
+              bio: null,
+              country: "RU",
+              city: null,
+              genres: [],
+              music_roles: ["Artist"],
+              social_links: [],
+              music_links: [],
+              telegram_id: p.telegram_id ? String(p.telegram_id) : null,
+              telegram_username: p.telegram_username || null,
+              telegram_linked: Boolean(p.telegram_id),
+              is_artist_verified: false,
+              completion_percentage: 15,
+              completion_reward_80_claimed: false,
+              completion_reward_100_claimed: false,
+              privacy_settings: {
+                is_public: true,
+                show_inventory: true,
+                show_stats: true,
+                show_referrals: true,
+                show_music: true,
+                show_in_leaderboard: true,
+              },
+              pinned_achievements: [],
+              pinned_items: [],
+              is_banned: false,
+              created_at: row.updated_at,
+              updated_at: row.updated_at,
+            },
+            p,
+            row.user_id
+          );
+
+      if (hydratedCandidate && sanitizeUsername(hydratedCandidate.username) === clean) {
+        return hydratedCandidate;
       }
     }
   }
@@ -1339,21 +1779,48 @@ export async function getProfileByUsername(username: string): Promise<CxrnerProf
   return null;
 }
 
-export async function getProfileByUserId(userId: string): Promise<CxrnerProfile | null> {
+export async function getProfileByUserId(
+  userId: string,
+  explicitEmail?: string | null
+): Promise<CxrnerProfile | null> {
   if (!userId) return null;
+
+  await repairAllPollutedCeoProfilesOnce();
 
   const db = await getDbForUser(userId);
   if (db) {
-    const [{ data: tableProf, error }, vault] = await Promise.all([
-      db.from("cxrner_profiles").select("*").eq("id", userId).maybeSingle(),
+    const [tableRes, vault] = await Promise.all([
+      runOptionalTableQuery<any>("cxrner_profiles", () =>
+        db.from("cxrner_profiles").select("*").eq("id", userId).maybeSingle()
+      ),
       readCabinetVault(userId, db),
     ]);
 
+    const rawTableProf = !tableRes.error && tableRes.data ? (tableRes.data as CxrnerProfile) : null;
+    const isCeo = isVerifiedCeoVault(vault, explicitEmail, userId);
+    const neededRepair =
+      !isCeo && isProfilePollutedByCeoBug(rawTableProf || (vault?.cxrner_id as any), vault);
+
     const hydrated = hydrateProfileWithCabinet(
-      !error && tableProf ? (tableProf as CxrnerProfile) : null,
+      rawTableProf,
       vault,
-      userId
+      userId,
+      explicitEmail
     );
+
+    if (hydrated && neededRepair) {
+      const nowIso = new Date().toISOString();
+      hydrated.updated_at = nowIso;
+      await writeCabinetVault(userId, (prev) => ({
+        ...prev,
+        ...(explicitEmail ? { email: explicitEmail } : {}),
+        username: hydrated.username,
+        display_name: hydrated.display_name,
+        cxrner_id: hydrated,
+      }));
+      await syncProfileTableSafe(db, hydrated);
+    }
+
     if (hydrated) return hydrated;
     return null;
   }
@@ -1389,13 +1856,28 @@ export async function upsertUserProfile(params: {
   pinnedAchievements?: string[];
   pinnedItems?: string[];
 }): Promise<{ ok: boolean; profile: CxrnerProfile; rewardsAwarded: string[] }> {
-  const existingProfile = await getProfileByUserId(params.userId);
+  const existingProfile = await getProfileByUserId(params.userId, params.userEmail);
   const existingVault = await readCabinetVault(params.userId);
   const nowIso = new Date().toISOString();
 
+  const isCeoUser = isVerifiedCeoVault(existingVault, params.userEmail, params.userId);
+
+  const initialFallbackUsername = isCeoUser
+    ? CEO_USERNAME
+    : deriveCleanNonCeoUsername({
+        displayName: params.displayName || existingVault?.artist_name,
+        artistName: existingVault?.artist_name,
+        telegramUsername: existingVault?.telegram_username,
+        email: params.userEmail || existingVault?.email || existingVault?.contact_email,
+        userId: params.userId,
+      });
+
   const current: CxrnerProfile = existingProfile || {
     id: params.userId,
-    username: sanitizeUsername(params.username || "") || `artist_${params.userId.slice(0, 6)}`,
+    username:
+      (params.username && sanitizeUsername(params.username).length >= 3
+        ? sanitizeUsername(params.username)
+        : "") || initialFallbackUsername,
     display_name:
       (params.displayName !== undefined ? params.displayName : undefined) ||
       existingVault?.artist_name ||
@@ -1443,18 +1925,12 @@ export async function upsertUserProfile(params: {
       ? sanitizeUsername(params.username)
       : current.username;
 
-  const isCeoUser = isCeoAccount({
-    email: params.userEmail || existingVault?.email || existingVault?.contact_email,
-    username: existingProfile?.username || existingVault?.username || rawUsername === CEO_USERNAME && params.userEmail === CEO_EMAIL ? CEO_USERNAME : null,
-  });
-
   // Never allow non-CEO users to claim CEO username or equip CEO-only items
-  const resolvedUsername =
-    !isCeoUser && rawUsername === CEO_USERNAME
-      ? `artist_${params.userId.slice(0, 6)}`
-      : isCeoUser
-      ? CEO_USERNAME
-      : rawUsername;
+  const resolvedUsername = isCeoUser
+    ? CEO_USERNAME
+    : rawUsername === CEO_USERNAME || !rawUsername
+    ? initialFallbackUsername
+    : rawUsername;
 
   const requestedFrame = params.equippedFrame !== undefined ? params.equippedFrame : current.equipped_frame;
   const requestedEffect = params.equippedEffect !== undefined ? params.equippedEffect : current.equipped_effect;
@@ -1577,10 +2053,7 @@ export async function upsertUserProfile(params: {
     }));
 
     // 2. Sync to cxrner_profiles table if it exists in Supabase
-    const { error: profErr } = await db.from("cxrner_profiles").upsert(toDbProfileRow(updated));
-    if (profErr && !profErr.message?.includes("Could not find the table")) {
-      console.warn("[upsertUserProfile] cxrner_profiles sync note:", profErr.message);
-    }
+    await syncProfileTableSafe(db, updated);
   } else {
     const store = loadLocalStore();
     store.profiles[updated.id] = updated;
@@ -2347,11 +2820,7 @@ export async function getUserInventory(userId: string): Promise<DropInventoryIte
       readCabinetVault(userId, db),
     ]);
 
-    const isCeoVault = isCeoAccount({
-      username: vault?.username || (vault?.cxrner_id as any)?.username,
-      email: vault?.email || vault?.contact_email,
-      badge: (vault?.cxrner_id as any)?.equipped_badge,
-    });
+    const isCeoVault = isVerifiedCeoVault(vault, undefined, userId);
 
     const vaultItems = Array.isArray(vault?.ecosystem_inventory)
       ? (vault.ecosystem_inventory as DropInventoryItem[])
@@ -2639,11 +3108,7 @@ export async function openDropCase(
         ? [...(prev.ecosystem_transactions as CxpTransaction[])]
         : [];
 
-      const isCeoVault = isCeoAccount({
-        username: prev?.username || (prev?.cxrner_id as any)?.username,
-        email: prev?.email || prev?.contact_email,
-        badge: (prev?.cxrner_id as any)?.equipped_badge,
-      });
+      const isCeoVault = isVerifiedCeoVault(prev, undefined, userId);
 
       if (deductCost) {
         let curBalance =
@@ -3139,7 +3604,7 @@ export async function getDropAnalytics(): Promise<{
       const username = cid.username || p.username || `user_${u.user_id.slice(0, 6)}`;
       const displayName = cid.display_name || p.artist_name || username;
       const email = p.email || p.contact_email || null;
-      const isCeo = isCeoAccount({ username, email, badge: cid.equipped_badge });
+      const isCeo = isVerifiedCeoVault(p, email, u.user_id);
 
       const vHist = Array.isArray(p.ecosystem_drop_history)
         ? (p.ecosystem_drop_history as DropHistoryEntry[])
@@ -5402,11 +5867,7 @@ export async function runCaseBattle(params: {
   const battleHistoryEntries: DropHistoryEntry[] = [];
 
   const vaultSaved = await writeCabinetVault(userId, (v) => {
-    const isCeoVault = isCeoAccount({
-      username: v?.username || (v?.cxrner_id as any)?.username,
-      email: v?.email || v?.contact_email,
-      badge: (v?.cxrner_id as any)?.equipped_badge,
-    });
+    const isCeoVault = isVerifiedCeoVault(v, undefined, userId);
     let baseBalance =
       typeof v.ecosystem_wallet?.balance === "number" ? v.ecosystem_wallet.balance : 100;
     if (isCeoVault && baseBalance < targetCase.price_cxp) {

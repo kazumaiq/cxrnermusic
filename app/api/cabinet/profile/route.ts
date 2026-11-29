@@ -26,20 +26,33 @@ export async function GET() {
       return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
     }
 
-    const isCeoUser = isCeoAccount({ email: user.email });
-    let profile = await getProfileByUserId(user.id);
-    if (!profile || (isCeoUser && profile.username !== CEO_USERNAME)) {
-      // Create or elevate initial profile for user
+    let profile = await getProfileByUserId(user.id, user.email);
+    const isCeoUser = isCeoAccount({
+      email: user.email,
+      telegramId: profile?.telegram_id,
+    });
+    if (
+      !profile ||
+      (isCeoUser && profile.username !== CEO_USERNAME) ||
+      (!isCeoUser && profile.username === CEO_USERNAME)
+    ) {
+      // Create or repair initial profile for user
       const rawMeta = (user.user_metadata as any) || {};
+      const candidateUname = sanitizeUsername(
+        rawMeta.username || rawMeta.artist_name || user.email?.split("@")[0] || ""
+      );
       const initialUsername = isCeoUser
         ? CEO_USERNAME
-        : sanitizeUsername(rawMeta.username || rawMeta.artist_name || user.email?.split("@")[0] || "") ||
-          `user_${user.id.slice(0, 6)}`;
+        : candidateUname.length >= 3 && candidateUname !== CEO_USERNAME
+        ? candidateUname
+        : `user_${user.id.slice(0, 6)}`;
 
       const initialName = isCeoUser
         ? profile?.display_name && profile.display_name !== "CXRNER Artist"
           ? profile.display_name
           : "KAZUMA"
+        : profile?.display_name && profile.display_name !== "KAZUMA"
+        ? profile.display_name
         : rawMeta.artist_name || rawMeta.full_name || rawMeta.name || "CXRNER Artist";
 
       const created = await upsertUserProfile({
@@ -102,31 +115,38 @@ export async function PATCH(request: Request) {
 
     const body = await request.json();
 
-    const isCeoUser = isCeoAccount({ email: user.email });
+    const existingSelf = await getProfileByUserId(user.id, user.email);
+    const isCeoUser = isCeoAccount({
+      email: user.email,
+      telegramId: existingSelf?.telegram_id,
+    });
 
-    // Check username uniqueness if changing
-    if (body.username) {
-      const cleanUsername = sanitizeUsername(body.username);
+    // Check username validity & uniqueness when provided
+    if (body.username !== undefined && !isCeoUser) {
+      const cleanUsername = sanitizeUsername(String(body.username));
       if (cleanUsername.length < 3) {
         return NextResponse.json(
-          { ok: false, error: "Username must be at least 3 characters" },
+          {
+            ok: false,
+            error:
+              "Юзернейм должен содержать от 3 до 24 символов (только латинские буквы a-z, цифры, _ или -)",
+          },
           { status: 400 }
         );
       }
-      if (cleanUsername === CEO_USERNAME && !isCeoUser) {
+      if (cleanUsername === CEO_USERNAME) {
         return NextResponse.json(
-          { ok: false, error: "Юзернейм @kazumaiq зарезервирован за основателем (CEO) CXRNER MUSIC" },
+          {
+            ok: false,
+            error: "Юзернейм @kazumaiq зарезервирован за основателем (CEO) CXRNER MUSIC",
+          },
           { status: 409 }
         );
       }
       const existing = await getProfileByUsername(cleanUsername);
-      if (
-        existing &&
-        existing.id !== user.id &&
-        !(isCeoUser && cleanUsername === CEO_USERNAME)
-      ) {
+      if (existing && existing.id !== user.id) {
         return NextResponse.json(
-          { ok: false, error: "Этот username уже занят другим артистом" },
+          { ok: false, error: `Юзернейм @${cleanUsername} уже занят другим артистом` },
           { status: 409 }
         );
       }

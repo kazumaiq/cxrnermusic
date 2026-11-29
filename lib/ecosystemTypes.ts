@@ -848,26 +848,49 @@ export const ACHIEVEMENTS_CATALOG: AchievementItem[] = [
 
 export const CEO_USERNAME = "kazumaiq";
 export const CEO_EMAIL = "kazumaiq.music@gmail.com";
+export const CEO_EMAILS = [
+  "kazumaiq.music@gmail.com",
+  "kazumaiq@gmail.com",
+  "cxrner.label@gmail.com",
+  "kazuma@cxrnermusic.com",
+] as const;
+export const CEO_TELEGRAM_ID = "881379104";
 
 /**
- * Strictly determines CEO identity ONLY by verified username or email.
- * Mutable cosmetic fields (equipped_badge, equipped_title) must NEVER grant CEO status.
+ * Strictly determines CEO identity.
+ * When email or real telegramId is known, ONLY verified CEO emails / Telegram ID grant CEO status —
+ * preventing a polluted or typed username from ever elevating a regular artist account to CEO.
  */
 export function isCeoAccount(input?: {
+  userId?: string | null;
   username?: string | null;
   email?: string | null;
+  telegramId?: string | null;
   badge?: string | null;
   title?: string | null;
 }): boolean {
   if (!input) return false;
+  if (input.userId === "ceo-kazumaiq") return true;
+
+  const tgId = String(input.telegramId || "").trim();
+  if (tgId && tgId === CEO_TELEGRAM_ID) return true;
+
+  const e = String(input.email || "")
+    .trim()
+    .toLowerCase();
+  if (e) {
+    return (CEO_EMAILS as readonly string[]).includes(e);
+  }
+
+  if (tgId && tgId !== "1" && tgId !== CEO_TELEGRAM_ID) {
+    return false;
+  }
+
   const u = String(input.username || "")
     .trim()
     .toLowerCase()
     .replace(/^@/, "");
-  const e = String(input.email || "")
-    .trim()
-    .toLowerCase();
-  return u === CEO_USERNAME || e === CEO_EMAIL;
+  return u === CEO_USERNAME;
 }
 
 export function isCeoOnlyTitle(title?: string | null): boolean {

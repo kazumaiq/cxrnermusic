@@ -23,18 +23,31 @@ export default async function CabinetProfilePage() {
     redirect("/auth/login");
   }
 
-  const isCeoUser = isCeoAccount({ email: user.email });
-  let profile = await getProfileByUserId(user.id);
-  if (!profile || (isCeoUser && profile.username !== CEO_USERNAME)) {
+  let profile = await getProfileByUserId(user.id, user.email);
+  const isCeoUser = isCeoAccount({
+    email: user.email,
+    telegramId: profile?.telegram_id,
+  });
+  if (
+    !profile ||
+    (isCeoUser && profile.username !== CEO_USERNAME) ||
+    (!isCeoUser && profile.username === CEO_USERNAME)
+  ) {
     const rawMeta = (user.user_metadata as any) || {};
+    const candidateUname = sanitizeUsername(
+      rawMeta.username || rawMeta.artist_name || user.email?.split("@")[0] || ""
+    );
     const initialUsername = isCeoUser
       ? CEO_USERNAME
-      : sanitizeUsername(rawMeta.username || rawMeta.artist_name || user.email?.split("@")[0] || "") ||
-        `artist_${user.id.slice(0, 6)}`;
+      : candidateUname.length >= 3 && candidateUname !== CEO_USERNAME
+      ? candidateUname
+      : `artist_${user.id.slice(0, 6)}`;
     const initialName = isCeoUser
       ? profile?.display_name && profile.display_name !== "CXRNER Artist"
         ? profile.display_name
         : "KAZUMA"
+      : profile?.display_name && profile.display_name !== "KAZUMA"
+      ? profile.display_name
       : rawMeta.artist_name || rawMeta.full_name || rawMeta.name || "CXRNER Artist";
 
     const created = await upsertUserProfile({

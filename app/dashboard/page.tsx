@@ -7,6 +7,7 @@ import CxrnerLinkHeroCard from "../../components/link/CxrnerLinkHeroCard";
 import CabinetNav from "../../components/CabinetNav";
 import { getSupabaseAdminClient, getSupabaseServerClient } from "../../lib/supabaseServer";
 import { getUserSmartLinks } from "../../lib/smartLinksDb";
+import { isCeoAccount, repairAllPollutedCeoProfilesOnce } from "../../lib/ecosystemDb";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -164,11 +165,14 @@ export default async function DashboardPage() {
       "Не удалось подключиться к базе данных. Проверьте настройки NEXT_PUBLIC_SUPABASE_URL.";
   }
 
-  const isCeoSovereign =
-    user?.email?.trim().toLowerCase() === "kazumaiq.music@gmail.com" ||
-    String((profileRow?.profile as any)?.username || "")
-      .trim()
-      .toLowerCase() === "kazumaiq";
+  void repairAllPollutedCeoProfilesOnce();
+
+  const isCeoSovereign = isCeoAccount({
+    email: user?.email,
+    telegramId: profileRow?.profile?.telegram_id
+      ? String(profileRow.profile.telegram_id)
+      : null,
+  });
 
   const artistName = isCeoSovereign
     ? "KAZUMA // CEO"

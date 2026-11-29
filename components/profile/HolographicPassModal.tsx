@@ -53,9 +53,12 @@ export default function HolographicPassModal({
     }
   };
 
-  const isCeo = isCeoAccount({
-    username: profile.username,
-  });
+  const isCeo =
+    isCeoAccount({
+      userId: profile.id,
+      username: profile.username,
+      telegramId: profile.telegram_id,
+    }) && (profile.id === "ceo-kazumaiq" || profile.equipped_badge === "ceo_founder");
 
   const serialNumber = isCeo
     ? "CXR-CEO-0001"
