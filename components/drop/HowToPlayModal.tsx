@@ -18,36 +18,36 @@ export default function HowToPlayModal({
   const steps = [
     {
       step: "01",
-      title: "GET CXP",
-      desc: "Получай игровую валюту за задания, ежедневную активность, заполнение профиля CXRNER ID и приглашение музыкантов.",
+      title: "Зарабатывай CXP без доната",
+      desc: "Забирай ежедневный скан (+15..+75 CXP), играй в Студийный Бит-Скан (+15..+40 CXP в день), выполняй задания профиля CXRNER ID и активируй промокоды.",
       icon: Coins,
-      color: "#00F0FF",
+      color: "#7DD3FC",
     },
     {
       step: "02",
-      title: "OPEN CASES",
-      desc: "Выбирай один из запечатанных кейсов архива: Archive, Black Specimen или Chrome Age, и запускай лазерное вскрытие.",
+      title: "Открывай кейсы с гарантом",
+      desc: "Выбирай Case 001 Archive, Case 002 Black Specimen или Case 003 Chrome Age. Каждые 5 открытий гарантированно дают Rare+, каждые 10 — Epic+.",
       icon: Boxes,
-      color: "#8737FF",
+      color: "#A855F7",
     },
     {
       step: "03",
-      title: "COLLECT",
-      desc: "Находи уникальные музыкальные артефакты 5 степеней редкости. Каждый предмет имеет свой серийный номер в реестре.",
+      title: "Собирай коллекцию и делай Синтез 5→1",
+      desc: "Забирай крупные бонусы CXP за 3, 6, 10 и 15 уникальных образцов. Лишние дубликаты можно в 1 клик распылить в CXP или объединить 5 штук в более редкий предмет.",
       icon: Layers,
       color: "#EC4899",
     },
     {
       step: "04",
-      title: "SHOW OFF",
-      desc: "Выставляй до 6 любимых предметов на персональную витрину своего публичного профиля CXRNER ID для всех слушателей.",
+      title: "Выставляй витрину CXRNER ID",
+      desc: "Закрепи до 6 лучших артефактов на публичной странице своего профиля /profile/:username и поднимайся в Зале Славы.",
       icon: Sparkles,
       color: "#F59E0B",
     },
     {
       step: "05",
-      title: "UNLOCK REWARDS",
-      desc: "Открывай редкие достижения лейбла, получай бонусный CXP и выигрывай эксклюзивный ваучер на бесплатную обложку от @kazumaiq.",
+      title: "Выигрывай реальные ваучеры лейбла",
+      desc: "В каждом кейсе спрятаны 4 супер-приза: Бесплатная обложка, Питчинг 24ч, Ставка роялти 85/15 и Промо-слот на витрине CXRNER MUSIC.",
       icon: Trophy,
       color: "#10B981",
     },
@@ -55,23 +55,23 @@ export default function HowToPlayModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fade-in">
-      <div className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-[#B46BFF]/45 bg-[#090611] p-6 sm:p-8 shadow-[0_0_80px_rgba(135,55,255,0.3)] space-y-6">
+      <div className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#070510]/95 p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.85)] space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[#B46BFF] font-bold">
-              // ИНСТРУКЦИЯ ИГРОКА //
+            <span className="font-mono text-[10px] uppercase tracking-widest text-sky-300 font-bold">
+              Правила и смысл игры
             </span>
             <h2 className="font-display font-black text-2xl uppercase tracking-tight text-white">
-              Как играть в CXRNER DROP
+              Как работает CXRNER DROP
             </h2>
-            <p className="text-xs text-[#D9D9E2]/75">
-              CXRNER DROP — это браузерная игра для артистов и слушателей лейбла. Никаких реальных денег: только игровая валюта CXP.
+            <p className="text-xs text-white/70">
+              Браузерная коллекционная игра для артистов и слушателей CXRNER MUSIC. Никакого доната — только внутренняя валюта CXP за активность.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition shrink-0"
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

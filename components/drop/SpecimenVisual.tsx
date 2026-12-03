@@ -39,11 +39,11 @@ const RARITY_PALETTE: Record<
   rare: {
     name: "RARE",
     label: "RARE",
-    color: "#00F0FF",
-    border: "border-[#00F0FF]/45",
-    glow: "shadow-[0_10px_28px_rgba(0,240,255,0.16)]",
+    color: "#38BDF8",
+    border: "border-sky-400/45",
+    glow: "shadow-[0_10px_28px_rgba(56,189,248,0.16)]",
     bg: "from-[#091820] via-[#070B12] to-[#040307]",
-    pillBg: "bg-[#00F0FF]/15 text-[#00F0FF] border-[#00F0FF]/45",
+    pillBg: "bg-sky-400/15 text-sky-300 border-sky-300/45",
   },
   epic: {
     name: "EPIC",

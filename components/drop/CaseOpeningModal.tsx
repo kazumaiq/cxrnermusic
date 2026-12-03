@@ -16,8 +16,14 @@ import {
   Box,
   RotateCcw,
 } from "lucide-react";
-import type { DropCaseConfig, DropInventoryItem, DropRarity } from "@/lib/ecosystemTypes";
-import SpecimenVisual from "./SpecimenVisual";
+import type {
+  DropCaseConfig,
+  DropInventoryItem,
+  DropPityState,
+  DropRarity,
+} from "@/lib/ecosystemTypes";
+import { DROP_SPECIMENS } from "@/lib/ecosystemTypes";
+import SpecimenVisual, { RARITY_THEMES } from "./SpecimenVisual";
 import {
   playChargeUpSound,
   playScannerTickSound,
@@ -55,7 +61,12 @@ interface CaseOpeningModalProps {
     item: DropInventoryItem,
     newBalance: number,
     claimCode?: string,
-    isSpecial?: boolean
+    isSpecial?: boolean,
+    meta?: {
+      duplicate?: boolean;
+      pityState?: DropPityState;
+      triggeredPity?: "rare" | "epic" | null;
+    }
   ) => void;
   onInspectItem?: (item: DropInventoryItem) => void;
   onSalvageItem?: (item: DropInventoryItem) => Promise<void> | void;
@@ -89,10 +100,10 @@ const RARITY_DIRECTION: Record<DropRarity, RarityDirection> = {
     glitch: false,
   },
   rare: {
-    label: "RARE // CYAN TIER",
+    label: "RARE // FROST TIER",
     tagline: "РЕДКИЙ ЦИФРОВОЙ АРТЕФАКТ",
-    color: "#00F0FF",
-    burstColors: ["#00F0FF", "#38BDF8", "#FFFFFF"],
+    color: "#38BDF8",
+    burstColors: ["#38BDF8", "#7DD3FC", "#FFFFFF"],
     screenShake: false,
     glitch: false,
   },
@@ -131,13 +142,13 @@ const RARITY_DIRECTION: Record<DropRarity, RarityDirection> = {
 };
 
 const SEQUENCE_STEPS = [
-  "01 // ПРОВЕРКА ПЕЧАТИ КЕЙСА",
-  "02 // СКАНИРОВАНИЕ СЕРИЙНОГО КОДА",
-  "03 // НАГНЕТАНИЕ ЭНЕРГИИ КАМЕРЫ",
-  "04 // ВСКРЫТИЕ ВАКУУМНОЙ ПЛОМБЫ",
-  "05 // РАЗРЫВ ZIP-МОЛНИИ",
-  "06 // ИДЕНТИФИКАЦИЯ РЕДКОСТИ",
-  "07 // ИЗВЛЕЧЕНИЕ АРТЕФАКТА",
+  "Проверка печати кейса",
+  "Сканирование серийного кода",
+  "Нагнетание энергии камеры",
+  "Вскрытие вакуумной пломбы",
+  "Разрыв ZIP-молнии",
+  "Калибровка редкости образца",
+  "Извлечение артефакта",
 ];
 
 export default function CaseOpeningModal({
@@ -158,12 +169,22 @@ export default function CaseOpeningModal({
   const [wonItem, setWonItem] = useState<DropInventoryItem | null>(null);
   const [claimCode, setClaimCode] = useState<string | undefined>();
   const [isSpecial, setIsSpecial] = useState(false);
+  const [isDuplicate, setIsDuplicate] = useState(false);
+  const [triggeredPity, setTriggeredPity] = useState<"rare" | "epic" | null>(null);
+  const [reelItems, setReelItems] = useState<Array<{
+    item_id: string;
+    item_name: string;
+    rarity: DropRarity;
+    image_url: string;
+  }>>([]);
+  const [reelSpinning, setReelSpinning] = useState(false);
   const [viewMode, setViewMode] = useState<"card" | "3d">("card");
   const [copiedCode, setCopiedCode] = useState(false);
   const [isSalvaging, setIsSalvaging] = useState(false);
 
   const timersRef = useRef<number[]>([]);
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const pendingResultRef = useRef<any | null>(null);
 
   const clearAllTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -205,6 +226,11 @@ export default function CaseOpeningModal({
       setWonItem(null);
       setClaimCode(undefined);
       setIsSpecial(false);
+      setIsDuplicate(false);
+      setTriggeredPity(null);
+      setReelItems([]);
+      setReelSpinning(false);
+      pendingResultRef.current = null;
       setViewMode("card");
     } else {
       stopOpeningAudio();
@@ -220,8 +246,8 @@ export default function CaseOpeningModal({
     caseConfig.id === "case_002_black_specimen"
       ? "#A855F7"
       : caseConfig.id === "case_003_chrome_age"
-      ? "#00F0FF"
-      : "#8737FF";
+      ? "#38BDF8"
+      : "#8B5CF6";
 
   const canAfford = userBalance >= caseConfig.price_cxp;
 
@@ -260,6 +286,79 @@ export default function CaseOpeningModal({
     }
   };
 
+  const finalizeReveal = (result: any) => {
+    const item = result.item as DropInventoryItem;
+    const balanceAfter = Number(result.balanceAfter ?? userBalance - caseConfig.price_cxp);
+    const itemRarity: DropRarity = result.isSpecialReward ? "special_reward" : item.rarity;
+
+    setWonItem(item);
+    setClaimCode(result.claimCode);
+    setIsSpecial(Boolean(result.isSpecialReward));
+    setIsDuplicate(Boolean(result.duplicate));
+    setTriggeredPity(result.triggeredPity || null);
+    setStepIndex(6);
+    setProgress(100);
+    setZipPhase("revealed");
+    setStage("revealed");
+
+    playRevealSound(itemRarity);
+    triggerHapticGlobal(itemRarity === "common" ? 25 : [35, 28, 70]);
+    fireRarityCelebration(itemRarity);
+    onSuccess(item, balanceAfter, result.claimCode, Boolean(result.isSpecialReward), {
+      duplicate: Boolean(result.duplicate),
+      pityState: result.pityState,
+      triggeredPity: result.triggeredPity || null,
+    });
+  };
+
+  const triggerHapticGlobal = (pattern: number | number[]) => {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate(pattern);
+      }
+    } catch {}
+  };
+
+  const buildCaseReel = (winner: DropInventoryItem) => {
+    const allowed = new Set(caseConfig.available_rarities);
+    const pool = DROP_SPECIMENS.filter((s) => allowed.has(s.rarity));
+    const fallbackPool = pool.length > 0 ? pool : DROP_SPECIMENS;
+    const strip: Array<{
+      item_id: string;
+      item_name: string;
+      rarity: DropRarity;
+      image_url: string;
+    }> = [];
+    for (let i = 0; i < 28; i++) {
+      if (i === 22) {
+        strip.push({
+          item_id: winner.item_id,
+          item_name: winner.item_name,
+          rarity: winner.is_special_reward ? "special_reward" : winner.rarity,
+          image_url: winner.image_url,
+        });
+      } else {
+        const pick = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+        strip.push({
+          item_id: pick.item_id,
+          item_name: pick.item_name,
+          rarity: pick.rarity,
+          image_url: pick.image_url,
+        });
+      }
+    }
+    return strip;
+  };
+
+  const skipOpeningAnimation = () => {
+    if (!pendingResultRef.current) return;
+    clearAllTimers();
+    stopOpeningAudio();
+    const res = pendingResultRef.current;
+    pendingResultRef.current = null;
+    finalizeReveal(res);
+  };
+
   const startOpening = async () => {
     if (!canAfford) {
       setError(`Недостаточно CXP. Необходимо ${caseConfig.price_cxp} CXP.`);
@@ -268,12 +367,14 @@ export default function CaseOpeningModal({
 
     clearAllTimers();
     stopOpeningAudio();
+    pendingResultRef.current = null;
     setError("");
     setStage("opening");
     setZipPhase("charging");
+    setReelSpinning(false);
     setStepIndex(0);
     setProgress(10);
-    playChargeUpSound(2.15);
+    playChargeUpSound(2.25);
 
     // Concurrent API call determining authoritative drop server-side
     const apiPromise = fetch("/api/cabinet/drop/open", {
@@ -291,60 +392,60 @@ export default function CaseOpeningModal({
       if (!res.ok || !json?.ok || !json?.item) {
         throw new Error(json?.error || `Ошибка открытия кейса (${res.status})`);
       }
+      pendingResultRef.current = json;
+      setReelItems(buildCaseReel(json.item));
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          setReelSpinning(true);
+        });
+      });
       return json;
     });
 
-    const triggerHaptic = (pattern: number | number[]) => {
-      try {
-        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-          navigator.vibrate(pattern);
-        }
-      } catch {}
-    };
-
-    // Multi-beat choreographed timeline tight-synced with physical 3D zipper + foley sound (fast 1.72s total!)
+    // Multi-beat choreographed timeline tight-synced with roulette + 3D zipper + foley sound
     const beats: Array<{ ms: number; fn: () => void }> = [
       {
-        ms: 220,
+        ms: 260,
         fn: () => {
           setStepIndex(1);
-          setProgress(28);
+          setProgress(26);
           playScannerTickSound(1);
         },
       },
       {
-        ms: 480,
+        ms: 560,
         fn: () => {
           setStepIndex(2);
-          setProgress(48);
+          setProgress(44);
           playScannerTickSound(2);
         },
       },
       {
-        ms: 760,
+        ms: 880,
         fn: () => {
           setStepIndex(3);
-          setProgress(66);
+          setProgress(62);
           playScannerTickSound(3);
         },
       },
       {
-        ms: 1050,
+        ms: 1240,
         fn: () => {
           setStepIndex(4);
-          setProgress(84);
+          setProgress(80);
           setZipPhase("ripping");
           playZipTearSound();
-          triggerHaptic([18, 35, 22]);
+          triggerHapticGlobal([18, 35, 22]);
         },
       },
       {
-        ms: 1380,
+        ms: 1680,
         fn: () => {
           setStepIndex(5);
-          setProgress(96);
+          setProgress(94);
           setZipPhase("bloom");
-          triggerHaptic(32);
+          playScannerTickSound(4);
+          triggerHapticGlobal(32);
         },
       },
     ];
@@ -357,31 +458,20 @@ export default function CaseOpeningModal({
       const [result] = await Promise.all([
         apiPromise,
         new Promise((r) => {
-          timersRef.current.push(window.setTimeout(r, 1720));
+          timersRef.current.push(window.setTimeout(r, 2450));
         }),
       ]);
 
-      const item = result.item as DropInventoryItem;
-      const balanceAfter = Number(result.balanceAfter ?? userBalance - caseConfig.price_cxp);
-      const itemRarity: DropRarity = result.isSpecialReward ? "special_reward" : item.rarity;
-
-      setWonItem(item);
-      setClaimCode(result.claimCode);
-      setIsSpecial(Boolean(result.isSpecialReward));
-      setStepIndex(6);
-      setProgress(100);
-      setZipPhase("revealed");
-      setStage("revealed");
-
-      playRevealSound(itemRarity);
-      triggerHaptic(itemRarity === "common" ? 25 : [35, 28, 70]);
-      fireRarityCelebration(itemRarity);
-      onSuccess(item, balanceAfter, result.claimCode, Boolean(result.isSpecialReward));
+      if (!pendingResultRef.current) return; // already skipped
+      pendingResultRef.current = null;
+      finalizeReveal(result);
     } catch (err: any) {
       clearAllTimers();
       stopOpeningAudio();
+      pendingResultRef.current = null;
       setStage("confirm");
       setZipPhase("idle");
+      setReelSpinning(false);
       const rawMsg = String(err?.message || "");
       const friendly =
         rawMsg === "Load failed" || rawMsg === "Failed to fetch"
@@ -427,23 +517,31 @@ export default function CaseOpeningModal({
                   backgroundColor: stage === "revealed" ? activeDir.color : caseAccent,
                 }}
               />
-              <span className="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] text-white/85 truncate">
+              <span className="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-white/85 truncate">
                 {stage === "confirm"
-                  ? `CHAMBER // ${caseConfig.name}`
+                  ? `Камера вскрытия · ${caseConfig.name}`
                   : stage === "opening"
-                  ? "UNSEALING PROTOCOL ACTIVE"
+                  ? "Вскрытие образца..."
                   : activeDir.label}
               </span>
             </div>
 
-            {stage !== "opening" && (
+            {stage === "opening" ? (
+              <button
+                type="button"
+                onClick={skipOpeningAnimation}
+                className="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/15 font-mono text-[10px] uppercase tracking-wider text-sky-200 transition shrink-0 cursor-pointer"
+              >
+                Пропустить
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
                   playClickSound();
                   onClose();
                 }}
-                className="p-2 rounded-full bg-white/[0.08] hover:bg-white/20 border border-white/15 text-white transition shrink-0"
+                className="p-2 rounded-full bg-white/[0.08] hover:bg-white/20 border border-white/15 text-white transition shrink-0 cursor-pointer"
                 aria-label="Закрыть окно"
               >
                 <X className="w-4 h-4" />
@@ -462,7 +560,7 @@ export default function CaseOpeningModal({
                   stagePhase={zipPhase}
                   labelCode={caseConfig.subtitle}
                   specimenName={caseConfig.name}
-                  heightClass="h-[245px] sm:h-[310px]"
+                  heightClass={stage === "opening" ? "h-[185px] sm:h-[225px]" : "h-[245px] sm:h-[300px]"}
                 />
 
               {/* Laser Scan + Physical Zip-Seam Tear + Cryo Decompression Flash Overlays */}
@@ -470,14 +568,14 @@ export default function CaseOpeningModal({
                 <>
                   {/* Corner targeting brackets */}
                   <div className="pointer-events-none absolute inset-3 z-20">
-                    <span className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-[#00F0FF]/70 rounded-tl" />
-                    <span className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-[#00F0FF]/70 rounded-tr" />
-                    <span className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-[#00F0FF]/70 rounded-bl" />
-                    <span className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-[#00F0FF]/70 rounded-br" />
+                    <span className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-sky-300/70 rounded-tl" />
+                    <span className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-sky-300/70 rounded-tr" />
+                    <span className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-sky-300/70 rounded-bl" />
+                    <span className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-sky-300/70 rounded-br" />
                   </div>
 
                   {zipPhase === "charging" && (
-                    <div className="pointer-events-none absolute inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#00F0FF] to-transparent shadow-[0_0_16px_#00F0FF] animate-laser-sweep z-20" />
+                    <div className="pointer-events-none absolute inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-sky-300 to-transparent shadow-[0_0_16px_#7DD3FC] animate-laser-sweep z-20" />
                   )}
 
                   {zipPhase === "ripping" && (
@@ -485,12 +583,12 @@ export default function CaseOpeningModal({
                       <div
                         className="pointer-events-none absolute left-[12%] right-[12%] top-[23%] h-[3px] origin-right rounded-full z-30 animate-[dropZipSlice_0.68s_cubic-bezier(0.22,1,0.36,1)_forwards]"
                         style={{
-                          background: `linear-gradient(90deg, #FFFFFF, ${caseAccent}, #00F0FF)`,
+                          background: `linear-gradient(90deg, #FFFFFF, ${caseAccent}, #7DD3FC)`,
                           boxShadow: `0 0 24px ${caseAccent}, 0 0 10px #FFFFFF`,
                         }}
                       />
                       <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-20">
-                        <div className="w-28 h-28 rounded-full border-2 border-[#00F0FF] animate-shockwave-ring" />
+                        <div className="w-28 h-28 rounded-full border-2 border-sky-300 animate-shockwave-ring" />
                       </div>
                     </>
                   )}
@@ -513,18 +611,70 @@ export default function CaseOpeningModal({
             </div>
 
             {stage === "opening" ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-[#00F0FF] font-bold tracking-wider">
-                    {SEQUENCE_STEPS[stepIndex]}
-                  </span>
-                  <span className="text-white/70 tabular-nums">{progress}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#8737FF] via-[#B46BFF] to-[#00F0FF] transition-all duration-300"
-                    style={{ width: `${progress}%` }}
-                  />
+              <div className="space-y-4">
+                {/* Synchronized Calibration Roulette Strip */}
+                {reelItems.length > 0 && (
+                  <div className="relative rounded-2xl border border-white/12 bg-[#05040A]/90 overflow-hidden py-3">
+                    {/* Center Selector Laser Needle */}
+                    <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[2px] z-20 bg-gradient-to-b from-sky-300 via-white to-sky-300 shadow-[0_0_12px_#7DD3FC]" />
+                    <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-1.5 bg-sky-300 rounded-b-sm z-20" />
+                    <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-2.5 h-1.5 bg-sky-300 rounded-t-sm z-20" />
+
+                    {/* Edge Fade */}
+                    <div className="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#05040A] to-transparent z-10" />
+                    <div className="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-[#05040A] to-transparent z-10" />
+
+                    <div
+                      className="flex items-center gap-2 will-change-transform"
+                      style={{
+                        transform: reelSpinning
+                          ? "translateX(calc(50% - 2156px))"
+                          : "translateX(calc(50% - 44px))",
+                        transition: reelSpinning
+                          ? "transform 2.15s cubic-bezier(0.12, 0.88, 0.22, 1)"
+                          : "none",
+                      }}
+                    >
+                      {reelItems.map((slot, idx) => {
+                        const t = RARITY_THEMES[slot.rarity] || RARITY_THEMES.common;
+                        return (
+                          <div
+                            key={`${slot.item_id}_${idx}`}
+                            className={`w-[88px] shrink-0 rounded-xl border p-1.5 bg-gradient-to-b ${t.bg} ${t.border} flex flex-col items-center gap-1`}
+                          >
+                            <div className="w-14 h-14 flex items-center justify-center">
+                              <img
+                                src={slot.image_url}
+                                alt={slot.item_name}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                            <span
+                              className="font-mono text-[7px] font-bold uppercase truncate w-full text-center"
+                              style={{ color: t.color }}
+                            >
+                              {slot.rarity === "special_reward" ? "SPECIAL" : slot.rarity}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span className="text-sky-300 font-bold tracking-wider">
+                      {SEQUENCE_STEPS[stepIndex]}
+                    </span>
+                    <span className="text-white/70 tabular-nums">{progress}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-400 to-sky-300 transition-all duration-300"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             ) : (
@@ -540,7 +690,7 @@ export default function CaseOpeningModal({
                     <span className="text-white/45 block text-[10px]">ДОСТУПНЫЙ БАЛАНС</span>
                     <span
                       className={`font-display font-black text-xl ${
-                        canAfford ? "text-[#00F0FF]" : "text-rose-400"
+                        canAfford ? "text-sky-300" : "text-rose-400"
                       }`}
                     >
                       {userBalance} CXP
@@ -561,7 +711,7 @@ export default function CaseOpeningModal({
                   disabled={!canAfford}
                   className="w-full btn-energy py-4 rounded-full font-display text-xs sm:text-sm uppercase font-black tracking-wider text-white disabled:opacity-45 disabled:pointer-events-none flex items-center justify-center gap-2.5 cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4 text-[#00F0FF]" />
+                  <Sparkles className="w-4 h-4 text-sky-300" />
                   <span>
                     {canAfford
                       ? `ВСКРЫТЬ ОБРАЗЕЦ ЗА ${caseConfig.price_cxp} CXP`
@@ -583,18 +733,37 @@ export default function CaseOpeningModal({
               }}
             />
 
-            <div className="relative z-10 text-center space-y-1">
-              <div
-                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${
-                  activeDir.glitch ? "animate-glitch-slice" : ""
-                }`}
-                style={{
-                  color: activeDir.color,
-                  borderColor: `${activeDir.color}66`,
-                  backgroundColor: `${activeDir.color}18`,
-                }}
-              >
-                <span>{activeDir.tagline}</span>
+            <div className="relative z-10 text-center space-y-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <div
+                  className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${
+                    activeDir.glitch ? "animate-glitch-slice" : ""
+                  }`}
+                  style={{
+                    color: activeDir.color,
+                    borderColor: `${activeDir.color}66`,
+                    backgroundColor: `${activeDir.color}18`,
+                  }}
+                >
+                  <span>{activeDir.tagline}</span>
+                </div>
+
+                {!isDuplicate ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <Sparkles className="w-3 h-3" />
+                    Новый в коллекцию
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/15 font-mono text-[10px] uppercase tracking-wider text-white/70">
+                    Дубликат · можно в Синтез 5→1
+                  </span>
+                )}
+
+                {triggeredPity && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                    Сработал гарант {triggeredPity.toUpperCase()}+
+                  </span>
+                )}
               </div>
 
               <h2 className="font-display font-black text-xl sm:text-3xl uppercase tracking-tight text-white leading-tight pt-1">
@@ -747,7 +916,7 @@ export default function CaseOpeningModal({
                 }}
                 className="btn-void-ghost min-h-[44px] py-3 px-4 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Box className="w-3.5 h-3.5 text-[#00F0FF]" />
+                <Box className="w-3.5 h-3.5 text-sky-300" />
                 <span>{viewMode === "3d" ? "Полный 3D стенд" : "3D Осмотр"}</span>
               </button>
 
@@ -756,7 +925,7 @@ export default function CaseOpeningModal({
                 onClick={onClose}
                 className="min-h-[44px] py-3 px-4 rounded-full bg-white text-[#050407] hover:brightness-95 font-mono text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer"
               >
-                Готово
+                В инвентарь
               </button>
             </div>
 
@@ -775,13 +944,13 @@ export default function CaseOpeningModal({
                       setIsSalvaging(false);
                     }
                   }}
-                  className="w-full min-h-[42px] py-2.5 px-4 rounded-full border border-[#00F0FF]/40 bg-[#00F0FF]/10 hover:bg-[#00F0FF]/20 font-mono text-[11px] font-bold uppercase tracking-wider text-[#00F0FF] flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[42px] py-2.5 px-4 rounded-full border border-sky-300/35 bg-sky-400/10 hover:bg-sky-400/20 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-200 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 text-sky-300" />
                   <span>
                     {isSalvaging
                       ? "Распыление образца..."
-                      : `⚡ Распылить в энергию (+${SALVAGE_REWARD_MAP[wonItem.rarity] || 15} CXP)`}
+                      : `Распылить в CXP (+${SALVAGE_REWARD_MAP[wonItem.rarity] || 15} CXP)`}
                   </span>
                 </button>
               </div>

@@ -35,7 +35,7 @@ const SALVAGE_CXP: Record<DropRarity, number> = {
 
 const RARITY_COLOR: Record<DropRarity, string> = {
   common: "#A1A1AA",
-  rare: "#00F0FF",
+  rare: "#38BDF8",
   epic: "#B46BFF",
   legendary: "#F59E0B",
   mythic: "#F43F5E",
@@ -125,7 +125,7 @@ export default function ItemInspectModal({
                     {isSpecial ? "SPECIAL PRIZE" : item.rarity}
                   </span>
                   {item.specimen_code && (
-                    <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/15 text-[#00F0FF]">
+                    <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/15 text-sky-300">
                       {item.specimen_code}
                     </span>
                   )}
@@ -275,13 +275,13 @@ export default function ItemInspectModal({
                         setIsSalvaging(false);
                       }
                     }}
-                    className="min-h-[44px] py-3 rounded-full border border-[#00F0FF]/45 bg-[#00F0FF]/12 hover:bg-[#00F0FF]/25 font-mono text-xs uppercase tracking-wider font-bold text-[#00F0FF] flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                    className="min-h-[44px] py-3 rounded-full border border-sky-300/40 bg-sky-400/12 hover:bg-sky-400/22 font-mono text-xs uppercase tracking-wider font-bold text-sky-200 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 text-sky-300" />
                     <span>
                       {isSalvaging
                         ? "Распыление..."
-                        : `⚡ Распылить (+${SALVAGE_CXP[item.rarity] || 15} CXP)`}
+                        : `Распылить (+${SALVAGE_CXP[item.rarity] || 15} CXP)`}
                     </span>
                   </button>
                 )}

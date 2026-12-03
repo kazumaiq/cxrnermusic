@@ -56,6 +56,8 @@ export async function POST(req: NextRequest) {
       historyEntry: result.historyEntry,
       caseConfig: result.caseConfig,
       balanceAfter: finalBalance,
+      pityState: result.pityState,
+      triggeredPity: result.triggeredPity || null,
     });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });

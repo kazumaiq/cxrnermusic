@@ -15,6 +15,8 @@ import type {
   DropCaseConfig,
   DropHistoryEntry,
   DropInventoryItem,
+  DropPityState,
+  DropProgressionSummary,
   ItemRarity,
   MusicRole,
   NotificationItem,
@@ -30,6 +32,7 @@ import {
   CEO_EMAILS,
   CEO_TELEGRAM_ID,
   CEO_USERNAME,
+  COLLECTION_MILESTONES,
   DROP_CASES,
   DROP_SPECIMENS,
   calculateProfileCompletion,
@@ -3021,6 +3024,8 @@ export async function openDropCase(
   historyEntry?: DropHistoryEntry;
   caseConfig: DropCaseConfig;
   balanceAfter?: number;
+  pityState?: DropPityState;
+  triggeredPity?: "rare" | "epic" | null;
 }> {
   const userId = typeof userIdOrParams === "string" ? userIdOrParams : userIdOrParams.userId;
   const targetCaseId =
@@ -3032,7 +3037,24 @@ export async function openDropCase(
 
   const caseConfig = DROP_CASES.find((c) => c.id === targetCaseId) || DROP_CASES[0];
 
-  // 1. Roll random rarity
+  const pickByRarity = (rarityToPick: ItemRarity): (typeof DROP_SPECIMENS)[number] => {
+    if (rarityToPick === "special_reward") {
+      const specialPool = DROP_SPECIMENS.filter((s) => s.is_special_reward);
+      return (
+        specialPool[Math.floor(Math.random() * specialPool.length)] ||
+        DROP_SPECIMENS[DROP_SPECIMENS.length - 1]
+      );
+    }
+    let candidates = DROP_SPECIMENS.filter(
+      (s) => s.rarity === rarityToPick && (!s.case_id || s.case_id === caseConfig.id)
+    );
+    if (candidates.length === 0) {
+      candidates = DROP_SPECIMENS.filter((s) => s.rarity === rarityToPick);
+    }
+    return candidates[Math.floor(Math.random() * candidates.length)] || DROP_SPECIMENS[0];
+  };
+
+  // 1. Roll base random rarity
   const roll = Math.random() * 100;
   const rates = caseConfig.drop_rates;
 
@@ -3060,81 +3082,90 @@ export async function openDropCase(
     targetRarity = "common";
   }
 
-  // 2. Pick specimen (randomly among all special_reward items if special)
-  let picked: (typeof DROP_SPECIMENS)[number];
-  if (isSpecialReward) {
-    const specialPool = DROP_SPECIMENS.filter((s) => s.is_special_reward);
-    picked =
-      specialPool[Math.floor(Math.random() * specialPool.length)] ||
-      DROP_SPECIMENS[DROP_SPECIMENS.length - 1];
-  } else {
-    let candidates = DROP_SPECIMENS.filter(
-      (s) => s.rarity === targetRarity && (!s.case_id || s.case_id === caseConfig.id)
-    );
-    if (candidates.length === 0) {
-      candidates = DROP_SPECIMENS.filter((s) => s.rarity === targetRarity);
-    }
-    picked = candidates[Math.floor(Math.random() * candidates.length)] || DROP_SPECIMENS[0];
-  }
-
+  let picked = pickByRarity(targetRarity);
   const serialNumber = Math.floor(100 + Math.random() * 8900);
   const nowIso = new Date().toISOString();
 
-  let claimCode: string | undefined;
-  let claimRecord: SpecialRewardClaim | undefined;
-  if (isSpecialReward) {
-    const codePrefix = picked.specimen_code || "CV-2026";
-    claimCode = `${codePrefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    claimRecord = {
+  const buildArtifactsForPick = (
+    spec: (typeof DROP_SPECIMENS)[number],
+    specialFlag: boolean
+  ) => {
+    let generatedCode: string | undefined;
+    let generatedClaim: SpecialRewardClaim | undefined;
+    if (specialFlag) {
+      const codePrefix = spec.specimen_code || "CV-2026";
+      generatedCode = `${codePrefix}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      generatedClaim = {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        reward_id: spec.item_id,
+        reward_name: spec.item_name,
+        claim_code: generatedCode,
+        status: "WON",
+        won_at: nowIso,
+      };
+    }
+
+    const builtItem: DropInventoryItem = {
       id: crypto.randomUUID(),
       user_id: userId,
-      reward_id: picked.item_id,
-      reward_name: picked.item_name,
-      claim_code: claimCode,
-      status: "WON",
-      won_at: nowIso,
+      item_id: spec.item_id,
+      item_name: spec.item_name,
+      specimen_code: spec.specimen_code,
+      specimen_class: spec.specimen_class,
+      collection_name: spec.collection_name,
+      rarity: spec.rarity,
+      drop_chance: spec.drop_chance,
+      serial_number: serialNumber,
+      description: spec.description,
+      image_url: spec.image_url || `/drop/items/${spec.item_id}.svg`,
+      model_3d_type: "procedural",
+      model_color: spec.model_color,
+      obtained_via: caseConfig.slug,
+      is_equipped: false,
+      is_pinned: true,
+      is_hidden: false,
+      ...(specialFlag ? { is_special_reward: true, claim_code: generatedCode } : {}),
+      created_at: nowIso,
     };
-  }
+
+    const builtHistory: DropHistoryEntry = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      case_id: caseConfig.id,
+      case_name: caseConfig.name,
+      item_id: spec.item_id,
+      item_name: spec.item_name,
+      rarity: spec.rarity,
+      serial_number: serialNumber,
+      cxp_spent: caseConfig.price_cxp,
+      created_at: nowIso,
+    };
+
+    return {
+      claimCode: generatedCode,
+      claimRecord: generatedClaim,
+      newItem: builtItem,
+      historyEntry: builtHistory,
+    };
+  };
+
+  let { claimCode, claimRecord, newItem, historyEntry } = buildArtifactsForPick(
+    picked,
+    isSpecialReward
+  );
 
   let duplicate = false;
   let pinnedCount = 0;
   let balanceAfter: number | undefined = undefined;
-
-  const newItem: DropInventoryItem = {
-    id: crypto.randomUUID(),
-    user_id: userId,
-    item_id: picked.item_id,
-    item_name: picked.item_name,
-    specimen_code: picked.specimen_code,
-    specimen_class: picked.specimen_class,
-    collection_name: picked.collection_name,
-    rarity: picked.rarity,
-    drop_chance: picked.drop_chance,
-    serial_number: serialNumber,
-    description: picked.description,
-    image_url: picked.image_url || `/drop/items/${picked.item_id}.svg`,
-    model_3d_type: "procedural",
-    model_color: picked.model_color,
-    obtained_via: caseConfig.slug,
-    is_equipped: false,
-    is_pinned: true,
-    is_hidden: false,
-    ...(isSpecialReward ? { is_special_reward: true, claim_code: claimCode } : {}),
-    created_at: nowIso,
+  let pityState: DropPityState = {
+    rareCounter: 0,
+    epicCounter: 0,
+    totalOpened: 0,
+    rareThreshold: 5,
+    epicThreshold: 10,
   };
-
-  const historyEntry: DropHistoryEntry = {
-    id: crypto.randomUUID(),
-    user_id: userId,
-    case_id: caseConfig.id,
-    case_name: caseConfig.name,
-    item_id: picked.item_id,
-    item_name: picked.item_name,
-    rarity: picked.rarity,
-    serial_number: serialNumber,
-    cxp_spent: caseConfig.price_cxp,
-    created_at: nowIso,
-  };
+  let triggeredPity: "rare" | "epic" | null = null;
 
   let totalInventoryList: DropInventoryItem[] = [];
   const db = await getDbForUser(userId);
@@ -3144,11 +3175,47 @@ export async function openDropCase(
     let syncedWallet: CxpWallet | null = null;
     let syncedDebitTx: CxpTransaction | null = null;
 
-    // Single atomic vault read+write (eliminates 20+ sequential DB roundtrips!)
+    // Single atomic vault read+write (eliminates sequential DB roundtrips & enforces pity guarantees)
     await writeCabinetVault(userId, (prev) => {
       const inv = Array.isArray(prev.ecosystem_inventory)
         ? [...(prev.ecosystem_inventory as DropInventoryItem[])]
         : [];
+
+      const prevPity = (prev.ecosystem_pity as Partial<DropPityState> | undefined) || {};
+      const curRare = Number(prevPity.rareCounter || 0);
+      const curEpic = Number(prevPity.epicCounter || 0);
+      const curTotal = Number(prevPity.totalOpened || 0);
+
+      let resolvedRarity = targetRarity;
+      let resolvedSpecial = isSpecialReward;
+      let localTriggeredPity: "rare" | "epic" | null = null;
+
+      if (deductCost) {
+        const isEpicOrBetter = ["epic", "legendary", "mythic", "special_reward"].includes(
+          resolvedRarity
+        );
+        if (curEpic >= 9 && !isEpicOrBetter) {
+          resolvedRarity = "epic";
+          resolvedSpecial = false;
+          localTriggeredPity = "epic";
+        } else if (curRare >= 4 && resolvedRarity === "common") {
+          resolvedRarity = "rare";
+          resolvedSpecial = false;
+          localTriggeredPity = "rare";
+        }
+      }
+
+      if (resolvedRarity !== targetRarity) {
+        picked = pickByRarity(resolvedRarity);
+        isSpecialReward = resolvedSpecial;
+        const rebuilt = buildArtifactsForPick(picked, isSpecialReward);
+        claimCode = rebuilt.claimCode;
+        claimRecord = rebuilt.claimRecord;
+        newItem = rebuilt.newItem;
+        historyEntry = rebuilt.historyEntry;
+      }
+      triggeredPity = localTriggeredPity;
+
       duplicate = inv.some((i) => i.item_id === picked.item_id);
       pinnedCount = inv.filter((i) => i.is_pinned).length;
       newItem.is_pinned = pinnedCount < 6;
@@ -3195,6 +3262,20 @@ export async function openDropCase(
         nextTxs.unshift(debitTx);
       }
 
+      const nextRare = resolvedRarity === "common" ? curRare + 1 : 0;
+      const nextEpic = ["epic", "legendary", "mythic", "special_reward"].includes(resolvedRarity)
+        ? 0
+        : curEpic + 1;
+      const nextTotal = curTotal + 1;
+
+      pityState = {
+        rareCounter: nextRare,
+        epicCounter: nextEpic,
+        totalOpened: nextTotal,
+        rareThreshold: 5,
+        epicThreshold: 10,
+      };
+
       inv.unshift(newItem);
       totalInventoryList = inv;
 
@@ -3221,7 +3302,7 @@ export async function openDropCase(
         message: isSpecialReward
           ? `Поздравляем! Вы выиграли спец-привилегию лейбла (${picked.item_name}). Промо-код активации: ${claimCode}`
           : `Редкость: ${picked.rarity.toUpperCase()} (#${serialNumber}). Добавлен в личный инвентарь.`,
-        link: "/cabinet/drop/inventory",
+        link: "/drop",
         is_read: false,
         created_at: nowIso,
       });
@@ -3229,6 +3310,7 @@ export async function openDropCase(
       return {
         ...prev,
         ecosystem_starter_granted: true,
+        ecosystem_pity: pityState,
         ...(nextWallet ? { ecosystem_wallet: nextWallet } : {}),
         ...(deductCost ? { ecosystem_transactions: nextTxs.slice(0, 200) } : {}),
         ecosystem_inventory: inv,
@@ -3292,6 +3374,8 @@ export async function openDropCase(
         historyEntry,
         caseConfig,
         balanceAfter,
+        pityState,
+        triggeredPity,
       };
     }
   } else {
@@ -6200,6 +6284,10 @@ const BUILTIN_PROMO_CODES: Record<
     cxp: 75,
     title: "ПРОМОКОД ARCHIVE75: +75 CXP из секретного архива",
   },
+  WINTER27: {
+    cxp: 100,
+    title: "ЗИМНИЙ ПРОМОКОД WINTER27: +100 CXP на открытие кейсов!",
+  },
 };
 
 export async function claimDropGiftOrPromo(params: {
@@ -6530,6 +6618,341 @@ export async function claimDropGiftOrPromo(params: {
 
   return {
     ok: false,
-    error: "Код не найден. Доступные промокоды: CXRNER2026, DROP50, ARCHIVE75",
+    error: "Код не найден. Доступные промокоды: WINTER27, CXRNER2026, DROP50, ARCHIVE75",
+  };
+}
+
+// =========================================================================
+// 10. CXRNER DROP PROGRESSION: PITY TRACKER, BEAT CALIBRATION & MILESTONES
+// =========================================================================
+
+export async function getDropProgressionSummary(
+  userId: string
+): Promise<DropProgressionSummary> {
+  const todayKey = getUtcDateKey();
+  const db = await getDbForUser(userId);
+  const vault = db ? await readCabinetVault(userId, db) : null;
+
+  const rawPity = (vault?.ecosystem_pity as Partial<DropPityState> | undefined) || {};
+  const pity: DropPityState = {
+    rareCounter: Number(rawPity.rareCounter || 0),
+    epicCounter: Number(rawPity.epicCounter || 0),
+    totalOpened: Number(rawPity.totalOpened || 0),
+    rareThreshold: 5,
+    epicThreshold: 10,
+  };
+
+  const [profile, inventory, claims, txs, achievements] = await Promise.all([
+    getProfileByUserId(userId),
+    getUserInventory(userId),
+    getSpecialRewardClaims(userId),
+    getCxpTransactions(userId),
+    getUserAchievements(userId),
+  ]);
+
+  const uniqueCount = new Set(inventory.map((i) => i.item_id)).size;
+  const claimedMilestones: number[] = Array.isArray(vault?.ecosystem_claimed_milestones)
+    ? (vault.ecosystem_claimed_milestones as number[])
+    : [];
+
+  const profileCompletion = profile?.completion_percentage || 0;
+  const completedIds: string[] = [];
+
+  if (profileCompletion >= 80 || profile?.completion_reward_80_claimed) {
+    completedIds.push("quest_profile_80");
+  }
+  if (profile?.telegram_linked || Boolean(profile?.telegram_id)) {
+    completedIds.push("quest_telegram_link");
+  }
+  if (
+    profile?.is_artist_verified ||
+    achievements.some((a) => a.achievement_key === "VERIFIED_ARTIST")
+  ) {
+    completedIds.push("quest_artist_verification");
+  }
+  if (achievements.some((a) => a.achievement_key === "FIRST_RELEASE")) {
+    completedIds.push("quest_submit_release");
+  }
+  const refs = Array.isArray(vault?.ecosystem_referrals)
+    ? (vault.ecosystem_referrals as ReferralAttribution[])
+    : [];
+  if (refs.some((r) => r.is_qualified || r.status === "qualified")) {
+    completedIds.push("quest_invite_artist");
+  }
+
+  const dailyBeatClaimedToday =
+    vault?.ecosystem_last_beat_calib_date === todayKey ||
+    txs.some((t) => t.source_event_id === `beat_calib_${userId}_${todayKey}`);
+
+  const dailySoundLabClaimedToday = txs.some(
+    (t) =>
+      t.source_event_type === "sound_scan_reward" &&
+      (t.source_event_id === `sound_scan_${todayKey}` ||
+        t.source_event_id === `sound_scan_${userId}_${todayKey}`)
+  );
+
+  return {
+    pity,
+    collection: {
+      uniqueCount,
+      totalSpecimens: DROP_SPECIMENS.length,
+      claimedMilestones,
+    },
+    quests: {
+      completedIds,
+      profileCompletion,
+      dailyBeatClaimedToday,
+      dailySoundLabClaimedToday,
+    },
+    claims,
+  };
+}
+
+export async function claimBeatCalibrationReward(params: {
+  userId: string;
+  score: number;
+}): Promise<{
+  ok: boolean;
+  alreadyClaimed?: boolean;
+  awardedCxp: number;
+  newBalance: number;
+  error?: string;
+}> {
+  const { userId } = params;
+  const cleanScore = Math.max(0, Math.min(5, Math.round(Number(params.score || 0))));
+  const awardedCxp = 15 + cleanScore * 5; // 15..40 CXP depending on timing hits
+  const todayKey = getUtcDateKey();
+
+  const db = await getDbForUser(userId);
+  let alreadyClaimed = false;
+
+  if (db) {
+    await writeCabinetVault(userId, (prev) => {
+      if (prev.ecosystem_last_beat_calib_date === todayKey) {
+        alreadyClaimed = true;
+        return prev;
+      }
+      return {
+        ...prev,
+        ecosystem_last_beat_calib_date: todayKey,
+      };
+    });
+  }
+
+  if (alreadyClaimed) {
+    const wallet = await getCxpWallet(userId);
+    return {
+      ok: false,
+      alreadyClaimed: true,
+      awardedCxp: 0,
+      newBalance: wallet.balance,
+      error: "Студийная калибровка сегодня уже выполнена. Возвращайтесь завтра!",
+    };
+  }
+
+  const wallet = await awardCxp({
+    userId,
+    amount: awardedCxp,
+    reason: `Студийный бит-скан (${cleanScore}/5 попаданий)`,
+    sourceEventType: "beat_calibration_daily",
+    sourceEventId: `beat_calib_${userId}_${todayKey}`,
+  });
+
+  if (!wallet.ok) {
+    const cur = await getCxpWallet(userId);
+    return {
+      ok: false,
+      alreadyClaimed: true,
+      awardedCxp: 0,
+      newBalance: cur.balance,
+      error: "Награда за калибровку сегодня уже получена",
+    };
+  }
+
+  return {
+    ok: true,
+    awardedCxp,
+    newBalance: wallet.newBalance,
+  };
+}
+
+export async function claimCollectionMilestone(params: {
+  userId: string;
+  targetCount: number;
+}): Promise<{
+  ok: boolean;
+  awardedCxp: number;
+  newBalance: number;
+  claimedMilestones: number[];
+  error?: string;
+}> {
+  const { userId, targetCount } = params;
+  const milestone = COLLECTION_MILESTONES.find((m) => m.count === Number(targetCount));
+  if (!milestone) {
+    return {
+      ok: false,
+      awardedCxp: 0,
+      newBalance: (await getCxpWallet(userId)).balance,
+      claimedMilestones: [],
+      error: "Неизвестный этап коллекции",
+    };
+  }
+
+  const inventory = await getUserInventory(userId);
+  const uniqueCount = new Set(inventory.map((i) => i.item_id)).size;
+  if (uniqueCount < milestone.count) {
+    return {
+      ok: false,
+      awardedCxp: 0,
+      newBalance: (await getCxpWallet(userId)).balance,
+      claimedMilestones: [],
+      error: `Соберите ${milestone.count} уникальных образцов (сейчас: ${uniqueCount})`,
+    };
+  }
+
+  const db = await getDbForUser(userId);
+  let alreadyClaimed = false;
+  let nextMilestones: number[] = [];
+
+  if (db) {
+    await writeCabinetVault(userId, (prev) => {
+      const existing: number[] = Array.isArray(prev.ecosystem_claimed_milestones)
+        ? [...(prev.ecosystem_claimed_milestones as number[])]
+        : [];
+      if (existing.includes(milestone.count)) {
+        alreadyClaimed = true;
+        nextMilestones = existing;
+        return prev;
+      }
+      nextMilestones = [...existing, milestone.count];
+      return {
+        ...prev,
+        ecosystem_claimed_milestones: nextMilestones,
+      };
+    });
+  }
+
+  if (alreadyClaimed) {
+    return {
+      ok: false,
+      awardedCxp: 0,
+      newBalance: (await getCxpWallet(userId)).balance,
+      claimedMilestones: nextMilestones,
+      error: "Награда за этот этап уже получена",
+    };
+  }
+
+  const wallet = await awardCxp({
+    userId,
+    amount: milestone.rewardCxp,
+    reason: `Бонус коллекции: ${milestone.title}`,
+    sourceEventType: "collection_milestone",
+    sourceEventId: `collection_milestone_${userId}_${milestone.count}`,
+  });
+
+  return {
+    ok: true,
+    awardedCxp: milestone.rewardCxp,
+    newBalance: wallet.newBalance,
+    claimedMilestones: nextMilestones,
+  };
+}
+
+export async function salvageDuplicateItems(userId: string): Promise<{
+  ok: boolean;
+  salvagedCount: number;
+  refundedCxp: number;
+  newBalance: number;
+  items: DropInventoryItem[];
+  error?: string;
+}> {
+  const currentInventory = await getUserInventory(userId);
+  const seenItemIds = new Set<string>();
+  const toSalvage: DropInventoryItem[] = [];
+
+  // Keep pinned items and the first instance of each unique item_id
+  const sorted = [...currentInventory].sort(
+    (a, b) => Number(b.is_pinned) - Number(a.is_pinned)
+  );
+
+  for (const item of sorted) {
+    if (item.is_special_reward || item.rarity === "special_reward") {
+      seenItemIds.add(item.item_id);
+      continue;
+    }
+    if (!seenItemIds.has(item.item_id)) {
+      seenItemIds.add(item.item_id);
+      continue;
+    }
+    if (item.is_pinned) {
+      continue;
+    }
+    toSalvage.push(item);
+  }
+
+  if (toSalvage.length === 0) {
+    return {
+      ok: false,
+      salvagedCount: 0,
+      refundedCxp: 0,
+      newBalance: (await getCxpWallet(userId)).balance,
+      items: currentInventory,
+      error: "Нет незакреплённых дубликатов для распыления",
+    };
+  }
+
+  const removeSet = new Set(toSalvage.map((i) => i.id));
+  const refundedCxp = toSalvage.reduce(
+    (sum, item) => sum + (SALVAGE_VALUES[item.rarity] || 15),
+    0
+  );
+  const remainingItems = currentInventory.filter((i) => !removeSet.has(i.id));
+
+  const db = await getDbForUser(userId);
+  if (db) {
+    await writeCabinetVault(userId, (prev) => {
+      const inv = Array.isArray(prev.ecosystem_inventory)
+        ? (prev.ecosystem_inventory as DropInventoryItem[]).filter((i) => !removeSet.has(i.id))
+        : remainingItems;
+      const removed = Array.isArray(prev.ecosystem_removed_item_ids)
+        ? [...(prev.ecosystem_removed_item_ids as string[])]
+        : [];
+      for (const id of removeSet) {
+        if (!removed.includes(id)) removed.push(id);
+      }
+      return {
+        ...prev,
+        ecosystem_inventory: inv,
+        ecosystem_removed_item_ids: removed,
+      };
+    });
+
+    await runOptionalTableQuery("cxrner_drop_inventory", () =>
+      db
+        .from("cxrner_drop_inventory")
+        .delete()
+        .in("id", Array.from(removeSet))
+        .eq("user_id", userId)
+    );
+  } else {
+    const store = loadLocalStore();
+    store.inventory[userId] = remainingItems;
+    saveLocalStore(store);
+  }
+
+  const wallet = await awardCxp({
+    userId,
+    amount: refundedCxp,
+    reason: `Массовое распыление дубликатов (${toSalvage.length} шт.)`,
+    sourceEventType: "drop_salvage_duplicates",
+    sourceEventId: `salvage_dup_${userId}_${Date.now()}`,
+  });
+
+  return {
+    ok: true,
+    salvagedCount: toSalvage.length,
+    refundedCxp,
+    newBalance: wallet.newBalance,
+    items: remainingItems,
   };
 }

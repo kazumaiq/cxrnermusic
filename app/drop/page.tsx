@@ -5,15 +5,17 @@ import {
   getProfileByUserId,
   getCxpWallet,
   getDropHistory,
+  getDropProgressionSummary,
 } from "@/lib/ecosystemDb";
+import type { DropProgressionSummary } from "@/lib/ecosystemTypes";
 import DropGameArena from "@/components/drop/DropGameArena";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "CXRNER DROP // SPECIMEN ARCHIVE — Browser Game",
+  title: "CXRNER DROP — Коллекционная игра и награды лейбла",
   description:
-    "Открывай запечатанные кейсы, находи редкие артефакты, собирай коллекцию и получай эксклюзивные награды лейбла CXRNER MUSIC.",
+    "Зарабатывай CXP за активность, открывай кейсы с 3D-капсулами, собирай коллекцию для CXRNER ID и выигрывай реальные ваучеры CXRNER MUSIC.",
 };
 
 export default async function DropGamePage() {
@@ -25,20 +27,23 @@ export default async function DropGamePage() {
   let items: any[] = [];
   let balance = 100;
   let history: any[] = [];
+  let progression: DropProgressionSummary | null = null;
   let username = "guest";
   const isLoggedIn = Boolean(user);
 
   if (user) {
-    const [profile, userItems, wallet, userHistory] = await Promise.all([
+    const [profile, userItems, wallet, userHistory, userProg] = await Promise.all([
       getProfileByUserId(user.id),
       getUserInventory(user.id),
       getCxpWallet(user.id),
       getDropHistory(user.id),
+      getDropProgressionSummary(user.id),
     ]);
 
     items = userItems;
     balance = wallet.balance;
     history = userHistory;
+    progression = userProg;
     username = profile?.username || user.email?.split("@")[0] || "artist";
   }
 
@@ -47,6 +52,7 @@ export default async function DropGamePage() {
       initialItems={items}
       initialBalance={balance}
       initialHistory={history}
+      initialProgression={progression}
       username={username}
       isLoggedIn={isLoggedIn}
       defaultTab="play"

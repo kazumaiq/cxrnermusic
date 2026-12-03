@@ -30,7 +30,7 @@ export default function DropRatesModal({
       rarity: "rare",
       label: "RARE (Редкий)",
       rate: caseConfig.drop_rates.rare,
-      color: "#00F0FF",
+      color: "#38BDF8",
       items: DROP_SPECIMENS.filter((s) => s.rarity === "rare"),
     },
     {
@@ -65,24 +65,24 @@ export default function DropRatesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl animate-fade-in">
-      <div className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-[#B46BFF]/45 bg-[#090611] p-6 sm:p-8 shadow-[0_0_80px_rgba(135,55,255,0.3)] space-y-6">
+      <div className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#070510]/95 p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.85)] space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#00F0FF]/40 bg-[#00F0FF]/15 font-mono text-[10px] uppercase tracking-widest text-[#00F0FF]">
-              <Percent className="w-3.5 h-3.5" />
-              <span>TRANSPARENT PROBABILITIES</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-300/30 bg-sky-400/12 font-mono text-[10px] uppercase tracking-widest text-sky-200">
+              <Percent className="w-3.5 h-3.5 text-sky-300" />
+              <span>Прозрачные шансы и Гарант</span>
             </div>
             <h2 className="font-display font-black text-2xl uppercase tracking-tight text-white">
               Вероятности выпадения ({caseConfig.name})
             </h2>
-            <p className="text-xs text-[#D9D9E2]/75">
-              Все шансы фиксированы на сервере и рассчитываются криптографически независимым алгоритмом при каждом открытии.
+            <p className="text-xs text-white/70">
+              Все шансы фиксированы на сервере, плюс действует система гаранта: Rare+ каждые 5 открытий и Epic+ каждые 10 открытий.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition shrink-0"
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -147,7 +147,7 @@ export default function DropRatesModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 mb-0.5">
                         {it.specimen_code && (
-                          <span className="px-1.5 py-0.2 rounded bg-white/10 font-mono text-[8px] text-[#00F0FF] font-bold">
+                          <span className="px-1.5 py-0.2 rounded bg-white/10 font-mono text-[8px] text-sky-300 font-bold">
                             {it.specimen_code}
                           </span>
                         )}
@@ -176,9 +176,9 @@ export default function DropRatesModal({
           <Award className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
           <div>
             <strong className="text-amber-300 font-bold block mb-0.5">
-              Специальная награда: Ваучер на бесплатную обложку (0.1%)
+              Специальные награды лейбла: 4 реальных ваучера
             </strong>
-            Шанс выпадения ваучера является полностью честным. При выигрыше генерируется уникальный claim-код, проверяемый лично основателем CXRNER MUSIC (@kazumaiq).
+            Помимо бесплатной обложки (CV-2026), в кейсах выпадают Fast-Track питчинг 24ч, повышенная ставка роялти 85/15 и Промо-слот на витрине. При выигрыше генерируется уникальный claim-код для активации у @kazumaiq.
           </div>
         </div>
 

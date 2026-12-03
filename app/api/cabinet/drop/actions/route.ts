@@ -3,9 +3,13 @@ import { getSupabaseServerClient } from "@/lib/supabaseServer";
 import {
   claimDailyDropScan,
   salvageInventoryItem,
+  salvageDuplicateItems,
   fuseInventoryItems,
   getGlobalLiveDrops,
   getDailyDropScanStatus,
+  getDropProgressionSummary,
+  claimBeatCalibrationReward,
+  claimCollectionMilestone,
   getCollectorsLeaderboard,
   runCaseBattle,
   createDropGift,
@@ -30,10 +34,11 @@ export async function GET() {
       userId = user?.id || null;
     } catch {}
 
-    const [liveFeed, leaderboard, dailyScan] = await Promise.all([
+    const [liveFeed, leaderboard, dailyScan, progression] = await Promise.all([
       getGlobalLiveDrops(15),
       getCollectorsLeaderboard(10),
       userId ? getDailyDropScanStatus(userId) : Promise.resolve(null),
+      userId ? getDropProgressionSummary(userId) : Promise.resolve(null),
     ]);
     return NextResponse.json({
       ok: true,
@@ -41,6 +46,7 @@ export async function GET() {
       liveFeed,
       leaderboard,
       dailyScan,
+      progression,
     });
   } catch (err: any) {
     return NextResponse.json(
@@ -81,6 +87,36 @@ export async function POST(req: Request) {
         userId: user.id,
         inventoryItemId: targetId,
       });
+      return NextResponse.json(res);
+    }
+
+    if (action === "salvage_duplicates") {
+      const res = await salvageDuplicateItems(user.id);
+      if (!res.ok) {
+        return NextResponse.json(res, { status: 400 });
+      }
+      return NextResponse.json(res);
+    }
+
+    if (action === "beat_calibration") {
+      const res = await claimBeatCalibrationReward({
+        userId: user.id,
+        score: Number(body?.score || 0),
+      });
+      if (!res.ok) {
+        return NextResponse.json(res, { status: 400 });
+      }
+      return NextResponse.json(res);
+    }
+
+    if (action === "claim_milestone") {
+      const res = await claimCollectionMilestone({
+        userId: user.id,
+        targetCount: Number(body?.targetCount || 0),
+      });
+      if (!res.ok) {
+        return NextResponse.json(res, { status: 400 });
+      }
       return NextResponse.json(res);
     }
 

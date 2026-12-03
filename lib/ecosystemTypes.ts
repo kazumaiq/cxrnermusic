@@ -85,6 +85,37 @@ export interface CxpQuestItem {
   is_completed?: boolean;
 }
 
+export interface DropPityState {
+  rareCounter: number;
+  epicCounter: number;
+  totalOpened: number;
+  rareThreshold: number;
+  epicThreshold: number;
+}
+
+export interface CollectionMilestoneDef {
+  count: number;
+  rewardCxp: number;
+  title: string;
+  subtitle: string;
+}
+
+export interface DropProgressionSummary {
+  pity: DropPityState;
+  collection: {
+    uniqueCount: number;
+    totalSpecimens: number;
+    claimedMilestones: number[];
+  };
+  quests: {
+    completedIds: string[];
+    profileCompletion: number;
+    dailyBeatClaimedToday: boolean;
+    dailySoundLabClaimedToday: boolean;
+  };
+  claims: SpecialRewardClaim[];
+}
+
 export interface CxrnerProfile {
   id: string;
   username: string;
@@ -706,6 +737,68 @@ export const FUSION_NEXT_RARITY: Record<string, ItemRarity | null> = {
   mythic: null,
   special_reward: null,
 };
+
+export const COLLECTION_MILESTONES: CollectionMilestoneDef[] = [
+  {
+    count: 3,
+    rewardCxp: 35,
+    title: "Первые 3 экспоната",
+    subtitle: "Стартовая полка коллекционера",
+  },
+  {
+    count: 6,
+    rewardCxp: 75,
+    title: "Полная витрина (6)",
+    subtitle: "Заполни все 6 слотов профиля CXRNER ID",
+  },
+  {
+    count: 10,
+    rewardCxp: 150,
+    title: "Архивариус (10)",
+    subtitle: "Более половины уникальных образцов лейбла",
+  },
+  {
+    count: 15,
+    rewardCxp: 300,
+    title: "Хранитель коллекции (15)",
+    subtitle: "Элитный статус и крупный запас CXP",
+  },
+];
+
+export const LABEL_PERKS_SHOWCASE = [
+  {
+    item_id: "specimen_cover_voucher_25",
+    code: "CV-2026",
+    shortTitle: "Бесплатная обложка",
+    perkValue: "Дизайн от @kazumaiq",
+    desc: "Персональная разработка обложки для твоего следующего релиза под ключ.",
+    accent: "#F59E0B",
+  },
+  {
+    item_id: "specimen_fasttrack_pitch_26",
+    code: "FP-2026",
+    shortTitle: "Быстрый питчинг 24ч",
+    perkValue: "Без очереди на модерацию",
+    desc: "Приоритетная отгрузка релиза за 24 часа и прямой питчинг редакторам плейлистов.",
+    accent: "#38BDF8",
+  },
+  {
+    item_id: "specimen_royalty_boost_27",
+    code: "RB-2026",
+    shortTitle: "Роялти 85/15",
+    perkValue: "+15% к ставке артиста",
+    desc: "Повышенный процент выплат 85% в пользу артиста вместо базовых 70/30 на весь релиз.",
+    accent: "#A855F7",
+  },
+  {
+    item_id: "specimen_label_promo_28",
+    code: "LP-2026",
+    shortTitle: "Промо-слот лейбла",
+    perkValue: "Закреп на витрине CXRNER",
+    desc: "Выделенный анонс и промо-размещение твоего релиза в ресурсах CXRNER MUSIC.",
+    accent: "#FB7185",
+  },
+] as const;
 
 export const CXP_QUESTS_CATALOG: CxpQuestItem[] = [
   {
