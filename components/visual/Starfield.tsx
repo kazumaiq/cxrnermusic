@@ -205,6 +205,11 @@ export default function Starfield() {
     });
 
     // Gentle Winter Snowfall Overlay Layer (fixed in camera space so snow drifts smoothly on every scroll depth)
+    let snowEnabled = true;
+    try {
+      snowEnabled = window.localStorage.getItem("cxrner_snow_enabled") !== "0";
+    } catch {}
+
     const snowCount = prefersReducedMotion ? 0 : isMobile ? 28 : 68;
     let snowPoints: THREE.Points | null = null;
     let snowGeom: THREE.BufferGeometry | null = null;
@@ -245,8 +250,26 @@ export default function Starfield() {
       });
 
       snowPoints = new THREE.Points(snowGeom, snowMat);
+      snowPoints.visible = snowEnabled;
       scene.add(snowPoints);
     }
+
+    const onSnowToggle = (e: Event) => {
+      const detail = (e as CustomEvent<boolean>).detail;
+      if (typeof detail === "boolean") {
+        snowEnabled = detail;
+      } else {
+        try {
+          snowEnabled = window.localStorage.getItem("cxrner_snow_enabled") !== "0";
+        } catch {
+          snowEnabled = !snowEnabled;
+        }
+      }
+      if (snowPoints) {
+        snowPoints.visible = snowEnabled;
+      }
+    };
+    window.addEventListener("cxrner:snow-toggle", onSnowToggle);
 
     // Camera Rig, Mouse Parallax & Scroll Z-Travel
     let pointerX = 0;
@@ -332,7 +355,7 @@ export default function Starfield() {
       camera.position.z += (targetCameraZ - camera.position.z) * lerpSpeed;
 
       // Update snowfall so it tracks camera Z and drifts gracefully downwards
-      if (snowPoints && snowGeom) {
+      if (snowPoints && snowGeom && snowEnabled) {
         snowPoints.position.set(camera.position.x, camera.position.y, camera.position.z);
         const posAttr = snowGeom.getAttribute("position") as THREE.BufferAttribute;
         const arr = posAttr.array as Float32Array;
@@ -376,6 +399,7 @@ export default function Starfield() {
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
 
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("cxrner:snow-toggle", onSnowToggle);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", updateScrollProgress);
       if (!isMobile && !prefersReducedMotion) {

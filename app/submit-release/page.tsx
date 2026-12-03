@@ -357,7 +357,7 @@ export default function SubmitReleasePage() {
       <Container className="max-w-3xl">
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="mx-auto w-14 h-14 relative flex items-center justify-center p-1.5 rounded-2xl bg-black/70 border border-purple-500/40 shadow-[0_0_20px_rgba(168,85,247,0.35)] mb-3">
+          <div className="mx-auto w-14 h-14 relative flex items-center justify-center p-1.5 rounded-2xl bg-[#0B0816]/85 border border-white/15 shadow-[0_0_24px_rgba(139,92,246,0.28)] mb-3">
             <Image
               src="/logo.png"
               alt="CXRNER MUSIC"
@@ -387,7 +387,7 @@ export default function SubmitReleasePage() {
 
         {/* Success Modal / Card */}
         {submittedId ? (
-          <div className="dark-panel rounded-3xl p-8 sm:p-10 border border-purple-500/30 text-center shadow-2xl space-y-6 bg-[#0a0a0e]/95 backdrop-blur-xl">
+          <div className="cxr-panel rounded-3xl p-8 sm:p-10 border border-white/12 text-center shadow-2xl space-y-6 bg-[#070510]/85 backdrop-blur-xl">
             <div className="mx-auto w-16 h-16 relative flex items-center justify-center p-2 rounded-2xl bg-black/80 border border-purple-500/40 shadow-[0_0_25px_rgba(168,85,247,0.4)]">
               <Image
                 src="/logo.png"
@@ -446,7 +446,7 @@ export default function SubmitReleasePage() {
           </div>
         ) : (
           /* Multi-step Form Container */
-          <div className="dark-panel rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl bg-[#090909]">
+          <div className="cxr-panel rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl bg-[#070510]/82 backdrop-blur-xl">
             {/* Step Progress Bar */}
             <div className="mb-8">
               <div className="flex items-center justify-between mb-3">

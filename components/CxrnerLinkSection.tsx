@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowRight, Radio, Barcode, Clock, BarChart3, Palette, ExternalLink } from "lucide-react";
 import { CxrSurface } from "./ui/CxrSurface";
 import { CxrButton } from "./ui/CxrButton";
-import { CxrBadge } from "./ui/CxrBadge";
 import { PlatformLogo, getPlatformVisualMeta } from "./link/PlatformLogo";
 import { playClickSound, playHoverSound } from "@/lib/soundFX";
 
@@ -53,11 +52,9 @@ export default function CxrnerLinkSection() {
       <div className="lg:col-span-7 space-y-8">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
-            <CxrBadge tone="cyan" pulse>
-              SMART RELEASE ROUTING
-            </CxrBadge>
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D9D9E2]/45">
-              // SERVICE MODULE 01
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-400/10 border border-sky-300/25 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-300" />
+              Умные смарт-ссылки
             </span>
           </div>
 
@@ -83,7 +80,7 @@ export default function CxrnerLinkSection() {
                 className="p-4 sm:p-5 space-y-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-[#00F0FF]/10 border border-[#00F0FF]/25 flex items-center justify-center text-[#00F0FF]">
+                  <div className="w-8 h-8 rounded-lg bg-sky-400/10 border border-sky-300/25 flex items-center justify-center text-sky-300">
                     <Icon className="w-4 h-4" />
                   </div>
                   <span className="font-mono text-[10px] text-white/35 tracking-widest">
@@ -117,7 +114,7 @@ export default function CxrnerLinkSection() {
           {/* Interactive Theme Switcher Bar */}
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#D9D9E2]/60 flex items-center gap-1.5">
-              <Radio className="w-3 h-3 text-[#00F0FF]" />
+              <Radio className="w-3 h-3 text-sky-300" />
               <span>PREVIEW</span>
             </span>
             <div className="flex items-center gap-1.5">

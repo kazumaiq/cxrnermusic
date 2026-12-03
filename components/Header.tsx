@@ -21,6 +21,7 @@ export default function Header() {
   const pathname = usePathname() || "";
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(true);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -48,8 +49,23 @@ export default function Header() {
     const onScroll = () => setScrolled(window.scrollY > 18);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
+
+    try {
+      setSnowEnabled(window.localStorage.getItem("cxrner_snow_enabled") !== "0");
+    } catch {}
+
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const toggleSnow = () => {
+    const next = !snowEnabled;
+    setSnowEnabled(next);
+    try {
+      window.localStorage.setItem("cxrner_snow_enabled", next ? "1" : "0");
+    } catch {}
+    window.dispatchEvent(new CustomEvent("cxrner:snow-toggle", { detail: next }));
+    playClickSound();
+  };
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -61,8 +77,8 @@ export default function Header() {
     <header
       className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-[#0E0922]/90 backdrop-blur-2xl border-b border-white/15 shadow-[0_14px_40px_rgba(7,4,18,0.65)]"
-          : "bg-gradient-to-b from-[#0E0922]/85 via-[#0E0922]/50 to-transparent backdrop-blur-md border-b border-white/[0.06]"
+          ? "bg-[#07050F]/88 backdrop-blur-2xl border-b border-white/12 shadow-[0_14px_40px_rgba(3,2,10,0.72)]"
+          : "bg-gradient-to-b from-[#07050F]/82 via-[#07050F]/45 to-transparent backdrop-blur-md border-b border-white/[0.06]"
       }`}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
@@ -134,7 +150,21 @@ export default function Header() {
         </nav>
 
         {/* Clean Right Actions */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleSnow}
+            aria-label={snowEnabled ? "Выключить снег" : "Включить снег"}
+            title={snowEnabled ? "Зимний снег: ВКЛ" : "Зимний снег: ВЫКЛ"}
+            className={`hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full border transition-all cursor-pointer ${
+              snowEnabled
+                ? "bg-sky-400/12 border-sky-300/30 text-sky-200 hover:bg-sky-400/20"
+                : "bg-white/[0.05] border-white/12 text-white/45 hover:text-white/80 hover:bg-white/[0.1]"
+            }`}
+          >
+            <Snowflake className="w-3.5 h-3.5" />
+          </button>
+
           <div className="hidden lg:block">
             <SfxToggle />
           </div>

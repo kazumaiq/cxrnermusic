@@ -24,14 +24,14 @@ export default function ContactPage() {
       <Container className="max-w-4xl">
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full tech-badge font-mono text-[10px] uppercase tracking-widest text-neutral-300 mb-3 border border-white/15">
-            <Sparkles className="w-3.5 h-3.5 text-neutral-400" />
-            [CXR::COMMUNICATIONS]
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/[0.06] font-mono text-[10px] uppercase tracking-widest text-sky-200 mb-3 border border-white/15">
+            <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+            Связь с лейблом
           </span>
-          <h1 className="font-gothic text-3xl sm:text-4xl md:text-5xl font-black text-white uppercase tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-black text-white uppercase tracking-tight">
             Контакты лейбла
           </h1>
-          <p className="mt-3 text-sm text-neutral-400 leading-relaxed font-sans">
+          <p className="mt-3 text-sm text-neutral-300/80 leading-relaxed font-sans">
             Есть вопросы по отгрузке трека, роялти или промо? Свяжитесь с нами напрямую
             через официальный Telegram или отправьте запрос по электронной почте.
           </p>
@@ -44,23 +44,23 @@ export default function ContactPage() {
             href="https://t.me/moder_cxrner_bot"
             target="_blank"
             rel="noopener noreferrer"
-            className="group dark-panel rounded-2xl p-6 border border-white/10 hover:border-white/30 transition-all duration-300 flex flex-col justify-between bg-[#0a0a0a]"
+            className="group cxr-panel rounded-2xl p-6 border border-white/10 hover:border-white/25 transition-all duration-300 flex flex-col justify-between bg-[#070510]/80 backdrop-blur-xl"
           >
             <div>
-              <div className="w-12 h-12 rounded-lg bg-black border border-white/20 flex items-center justify-center text-white mb-5 group-hover:border-white/40 transition duration-300">
-                <Send className="w-5 h-5 text-neutral-300 group-hover:text-white" />
+              <div className="w-12 h-12 rounded-xl bg-[#0B0816]/85 border border-white/15 flex items-center justify-center text-white mb-5 group-hover:border-sky-300/40 transition duration-300">
+                <Send className="w-5 h-5 text-sky-300 group-hover:text-white transition" />
               </div>
               <p className="font-mono text-[10px] uppercase font-bold tracking-widest text-neutral-400 mb-1">
-                // БОТ МОДЕРАЦИИ
+                Бот модерации
               </p>
-              <h3 className="font-gothic text-lg font-bold text-white group-hover:text-neutral-200 transition">
+              <h3 className="font-display text-lg font-bold text-white group-hover:text-sky-200 transition">
                 @moder_cxrner_bot
               </h3>
               <p className="text-xs text-neutral-400 mt-2 leading-relaxed font-sans">
                 Подача заявок на дистрибуцию, проверка статуса треков и оперативная связь.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-neutral-500 group-hover:text-white">
+            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-neutral-400 group-hover:text-white">
               <span>Открыть бота</span>
               <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-white" />
             </div>
@@ -71,23 +71,23 @@ export default function ContactPage() {
             href="https://t.me/kazumaiq"
             target="_blank"
             rel="noopener noreferrer"
-            className="group dark-panel rounded-2xl p-6 border border-white/10 hover:border-white/30 transition-all duration-300 flex flex-col justify-between bg-[#0a0a0a]"
+            className="group cxr-panel rounded-2xl p-6 border border-white/10 hover:border-white/25 transition-all duration-300 flex flex-col justify-between bg-[#070510]/80 backdrop-blur-xl"
           >
             <div>
-              <div className="w-12 h-12 rounded-lg bg-black border border-white/20 flex items-center justify-center text-white mb-5 group-hover:border-white/40 transition duration-300">
-                <MessageSquare className="w-5 h-5 text-neutral-300 group-hover:text-white" />
+              <div className="w-12 h-12 rounded-xl bg-[#0B0816]/85 border border-white/15 flex items-center justify-center text-white mb-5 group-hover:border-violet-400/40 transition duration-300">
+                <MessageSquare className="w-5 h-5 text-violet-300 group-hover:text-white transition" />
               </div>
               <p className="font-mono text-[10px] uppercase font-bold tracking-widest text-neutral-400 mb-1">
-                // ОСНОВАТЕЛЬ / A&R
+                Основатель / A&amp;R
               </p>
-              <h3 className="font-gothic text-lg font-bold text-white group-hover:text-neutral-200 transition">
+              <h3 className="font-display text-lg font-bold text-white group-hover:text-violet-200 transition">
                 @kazumaiq
               </h3>
               <p className="text-xs text-neutral-400 mt-2 leading-relaxed font-sans">
                 Спецпроекты, эксклюзивные контракты, YouTube OAC и TikTok верификация.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-neutral-500 group-hover:text-white">
+            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-neutral-400 group-hover:text-white">
               <span>Написать в Telegram</span>
               <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-white" />
             </div>
@@ -96,14 +96,14 @@ export default function ContactPage() {
           {/* Channel 3: Email */}
           <a
             href="mailto:cxrner.label@gmail.com"
-            className="group dark-panel rounded-2xl p-6 border border-white/10 hover:border-white/30 transition-all duration-300 flex flex-col justify-between bg-[#0a0a0a]"
+            className="group cxr-panel rounded-2xl p-6 border border-white/10 hover:border-white/25 transition-all duration-300 flex flex-col justify-between bg-[#070510]/80 backdrop-blur-xl"
           >
             <div>
-              <div className="w-12 h-12 rounded-lg bg-black border border-white/20 flex items-center justify-center text-white mb-5 group-hover:border-white/40 transition duration-300">
-                <Mail className="w-5 h-5 text-neutral-300 group-hover:text-white" />
+              <div className="w-12 h-12 rounded-xl bg-[#0B0816]/85 border border-white/15 flex items-center justify-center text-white mb-5 group-hover:border-white/35 transition duration-300">
+                <Mail className="w-5 h-5 text-neutral-300 group-hover:text-white transition" />
               </div>
               <p className="font-mono text-[10px] uppercase font-bold tracking-widest text-neutral-400 mb-1">
-                // ОФИЦИАЛЬНАЯ ПОЧТА
+                Официальная почта
               </p>
               <h3 className="font-mono text-sm font-bold text-white group-hover:text-neutral-200 transition truncate">
                 cxrner.label@gmail.com
@@ -112,7 +112,7 @@ export default function ContactPage() {
                 Официальные запросы правообладателей, юридические вопросы и партнерства.
               </p>
             </div>
-            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-neutral-500 group-hover:text-white">
+            <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs text-neutral-400 group-hover:text-white">
               <span>Отправить email</span>
               <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-white" />
             </div>
@@ -120,13 +120,13 @@ export default function ContactPage() {
         </div>
 
         {/* Operating Hours & Guarantee Banner */}
-        <div className="dark-panel rounded-2xl p-6 sm:p-8 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-6 bg-[#0a0a0a]">
+        <div className="cxr-panel rounded-2xl p-6 sm:p-8 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-6 bg-[#070510]/80 backdrop-blur-xl">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-lg bg-black border border-white/15 flex items-center justify-center flex-shrink-0 text-white">
-              <Clock className="w-5 h-5 text-neutral-400" />
+            <div className="w-12 h-12 rounded-xl bg-[#0B0816]/85 border border-white/15 flex items-center justify-center flex-shrink-0 text-white">
+              <Clock className="w-5 h-5 text-sky-300" />
             </div>
             <div>
-              <h3 className="font-gothic font-bold text-white text-base uppercase">Регламент ответа команды</h3>
+              <h3 className="font-display font-bold text-white text-base uppercase">Регламент ответа команды</h3>
               <p className="font-sans text-xs text-neutral-400 mt-0.5">
                 Модерация релизов: от 24 до 72 часов. Ответы в Telegram: в течение рабочего дня.
               </p>

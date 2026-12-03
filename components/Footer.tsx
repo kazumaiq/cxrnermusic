@@ -7,9 +7,9 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="relative mt-24 border-t border-white/15 bg-[#0D081D]/92 backdrop-blur-2xl overflow-hidden">
-      {/* Vivid Cosmic Horizon Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[780px] h-56 bg-[#8B5CF6]/18 rounded-full blur-[130px] pointer-events-none" />
+    <footer className="relative mt-24 border-t border-white/10 bg-[#05040A]/85 backdrop-blur-2xl overflow-hidden">
+      {/* Subtle Winter Aurora Horizon Glow */}
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[780px] h-56 bg-gradient-to-r from-sky-400/10 via-[#8B5CF6]/14 to-sky-400/10 rounded-full blur-[130px] pointer-events-none" />
 
       <Container className="pt-16 pb-10 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-14 border-b border-white/12">
@@ -172,8 +172,13 @@ export default function Footer() {
         </div>
 
         {/* Clean Copyright Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 font-sans text-xs text-[#C9C1EA]">
-          <p>© {currentYear} CXRNER MUSIC. Официальный лейбл и дистрибуция.</p>
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 font-sans text-xs text-white/60">
+          <p className="inline-flex items-center gap-2">
+            <span>© {currentYear} CXRNER MUSIC. Официальный лейбл и дистрибуция.</span>
+            <span className="hidden md:inline-block px-2 py-0.5 rounded-full bg-sky-400/10 border border-sky-300/20 text-[10px] font-mono text-sky-200/85">
+              Winter Edition &apos;27
+            </span>
+          </p>
           <div className="flex items-center gap-6">
             <Link href="/offer" className="hover:text-white transition">
               Публичная оферта

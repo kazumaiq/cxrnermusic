@@ -25,11 +25,11 @@ export default function OfferPage() {
         </div>
 
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full tech-badge font-mono text-[10px] uppercase tracking-widest text-neutral-300 mb-3 border border-white/15">
-            <Scale className="w-3.5 h-3.5 text-white" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] font-mono text-[10px] uppercase tracking-widest text-neutral-300 mb-3 border border-white/15">
+            <Scale className="w-3.5 h-3.5 text-sky-300" />
             Юридический документ
           </span>
-          <h1 className="font-gothic text-3xl sm:text-4xl md:text-5xl font-extrabold text-white">
+          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight">
             Публичная оферта
           </h1>
           <p className="mt-3 text-sm text-white/60 leading-relaxed">
@@ -38,7 +38,7 @@ export default function OfferPage() {
         </div>
 
         {/* Legal Paper Container */}
-        <div className="dark-panel bg-[#0a0a0a] rounded-3xl p-6 sm:p-10 border border-white/10 space-y-8 text-sm leading-relaxed text-white/75">
+        <div className="cxr-panel bg-[#070510]/80 backdrop-blur-xl rounded-3xl p-6 sm:p-10 border border-white/10 space-y-8 text-sm leading-relaxed text-white/75">
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-white flex items-center gap-2 text-neutral-300">
               <span className="font-mono text-xs text-white/40">01.</span>

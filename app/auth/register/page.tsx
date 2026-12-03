@@ -420,11 +420,11 @@ function RegisterForm() {
           </Link>
         </div>
 
-        <div className="rounded-3xl p-7 sm:p-9 border border-purple-500/25 shadow-2xl space-y-6 bg-[#0a0a0e]/95 backdrop-blur-xl relative overflow-hidden">
-          <div className="absolute -top-24 -left-24 w-48 h-48 bg-purple-600/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="cxr-panel rounded-3xl p-7 sm:p-9 border border-white/12 shadow-2xl space-y-6 bg-[#070510]/84 backdrop-blur-2xl relative overflow-hidden">
+          <div className="absolute -top-24 -left-24 w-48 h-48 bg-purple-600/12 rounded-full blur-3xl pointer-events-none" />
 
           <div className="text-center space-y-3">
-            <div className="mx-auto w-14 h-14 relative flex items-center justify-center p-2 rounded-2xl bg-black/60 border border-purple-500/30 shadow-[0_0_25px_rgba(168,85,247,0.3)]">
+            <div className="mx-auto w-14 h-14 relative flex items-center justify-center p-2 rounded-2xl bg-[#0B0816]/85 border border-white/15 shadow-[0_0_24px_rgba(139,92,246,0.28)]">
               <Image
                 src="/logo.png"
                 alt="CXRNER MUSIC"
@@ -440,7 +440,7 @@ function RegisterForm() {
                 НОВЫЙ АРТИСТ
               </span>
             </div>
-            <h1 className="font-gothic text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">
               Регистрация
             </h1>
             <p className="font-sans text-xs text-neutral-400">
@@ -454,7 +454,7 @@ function RegisterForm() {
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div className="space-y-1.5">
-                <h2 className="font-gothic text-lg font-bold text-white uppercase">
+                <h2 className="font-display text-lg font-bold text-white uppercase">
                   Аккаунт успешно создан!
                 </h2>
                 <p className="font-mono text-xs text-emerald-200">
@@ -617,7 +617,7 @@ function RegisterForm() {
                     <div className="absolute inset-0 flex items-center">
                       <div className="w-full border-t border-white/10" />
                     </div>
-                    <span className="relative px-3 bg-[#0a0a0e] font-mono text-[10px] text-neutral-500 uppercase tracking-widest">
+                    <span className="relative px-3 bg-[#070510] font-mono text-[10px] text-neutral-500 uppercase tracking-widest">
                       или по email
                     </span>
                   </div>

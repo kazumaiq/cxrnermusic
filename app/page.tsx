@@ -6,7 +6,6 @@ import InteractiveAudioPreview from "../components/InteractiveAudioPreview";
 import VinylCanvas from "../components/3d/VinylCanvas";
 import CxrnerDropHeroCard from "../components/drop/CxrnerDropHeroCard";
 import CxrnerDropShowcaseSection from "../components/drop/CxrnerDropShowcaseSection";
-import BeatLaunchpad from "../components/visual/BeatLaunchpad";
 import CxrnerLinkSection from "../components/CxrnerLinkSection";
 import ReleasesCatalog from "../components/ReleasesCatalog";
 import ArtistsShowcase from "../components/ArtistsShowcase";
@@ -255,11 +254,6 @@ export default async function HomePage() {
                 </div>
               </div>
             ))}
-          </div>
-
-          {/* Embedded Beat Studio Launchpad */}
-          <div id="beatpad" className="pt-2">
-            <BeatLaunchpad />
           </div>
         </Container>
       </section>

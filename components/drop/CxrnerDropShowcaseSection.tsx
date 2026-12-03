@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowRight, Box, ShieldCheck, Sparkles, Lock } from "lucide-react";
 import { CxrSurface } from "../ui/CxrSurface";
 import { CxrButton } from "../ui/CxrButton";
-import { CxrBadge } from "../ui/CxrBadge";
 import { DROP_SPECIMENS, type DropRarity } from "@/lib/ecosystemTypes";
 import { playHoverSound, playClickSound } from "@/lib/soundFX";
 
@@ -46,7 +45,7 @@ export default function CxrnerDropShowcaseSection() {
               <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[#D9D9E2]/65">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#B46BFF] animate-pulse" />
                 <span>
-                  VAULT SPECIMEN // {activeSpecimen?.specimen_code || "ARCHIVE"}
+                  Артефакт · {activeSpecimen?.specimen_code || "ARCHIVE"}
                 </span>
               </div>
               <span
@@ -137,11 +136,9 @@ export default function CxrnerDropShowcaseSection() {
         {/* Right: Editorial Pitch & Spec Metrics */}
         <div className="lg:col-span-6 order-1 lg:order-2 space-y-6">
           <div className="flex flex-wrap items-center gap-2.5">
-            <CxrBadge tone="violet" pulse>
-              SPECIMEN ARCHIVE GAME
-            </CxrBadge>
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#D9D9E2]/45">
-              // SERVICE MODULE 02
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/12 border border-violet-400/30 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-200">
+              <Sparkles className="w-3 h-3 text-sky-300" />
+              Зимний сезон · CXRNER DROP
             </span>
           </div>
 
@@ -183,7 +180,7 @@ export default function CxrnerDropShowcaseSection() {
 
           <div className="space-y-2.5 font-mono text-xs text-[#D9D9E2]/75">
             <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-[#00F0FF] shrink-0" />
+              <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
               <span>Прозрачные шансы выпадения — от Common до 0.1% Voucher</span>
             </div>
             <div className="flex items-center gap-2.5">

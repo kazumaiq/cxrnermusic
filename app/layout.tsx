@@ -37,7 +37,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0B0718",
+  themeColor: "#05040A",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -110,7 +110,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="ru"
-      className={`dark scroll-smooth bg-[#0B0718] ${inter.variable} ${manrope.variable} ${onest.variable} ${jetbrainsMono.variable}`}
+      className={`dark scroll-smooth bg-[#05040A] ${inter.variable} ${manrope.variable} ${onest.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen bg-transparent text-white antialiased selection:bg-[#8737FF] selection:text-white">
         {/* Fullscreen 3D Starfield at Document Root */}
