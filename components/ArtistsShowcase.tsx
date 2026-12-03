@@ -127,9 +127,8 @@ export default function ArtistsShowcase({ artists, cxrnerIdMap }: ArtistsShowcas
         data-reveal="stagger-group"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
       >
-        {artists.map((artist, idx) => {
+        {artists.map((artist) => {
           const isSelected = activeArtist?.id === artist.id;
-          const indexStr = idx + 1 < 10 ? `0${idx + 1}` : `${idx + 1}`;
 
           return (
             <div
@@ -157,11 +156,7 @@ export default function ArtistsShowcase({ artists, cxrnerIdMap }: ArtistsShowcas
                     sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 24vw"
                     className="object-cover transition duration-700 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#050407] via-[#050407]/20 to-transparent opacity-80" />
-
-                  <div className="absolute top-2.5 left-2.5 font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[#D9D9E2]">
-                    {indexStr}
-                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#05040A]/85 via-transparent to-transparent" />
 
                   <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between">
                     <span className="font-sans text-[11px] text-[#B46BFF] font-semibold">

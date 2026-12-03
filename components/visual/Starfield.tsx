@@ -4,20 +4,9 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
 /**
- * Interactive Fullscreen 3D Starfield in Cyber-Dark / Sci-Fi aesthetic (dynexmusic.com style).
- * 
- * 1. Scene & Canvas: fixed fullscreen, Void Black #020204 clear color, PerspectiveCamera,
- *    adaptive DPR (1.5 desktop / 1.1 mobile), Page Visibility API pause/resume.
- * 2. 4-Layer Starfield:
- *    - Layer 1: Deep Stars (1100 desktop / 180 mobile, box 4500x3000x8000, 1.8px, opacity 0.65, monochrome)
- *    - Layer 2: Mid Stars (600 desktop / 100 mobile, box 3000x2000x7500, 2.8px, opacity 0.78, 3% Red, 3.5% Purple)
- *    - Layer 3: Near Stars (200 desktop / 40 mobile, box 1600x1200x7000, 4.2px, opacity 0.88, 4% Red, 4% Purple)
- *    - Layer 4: Foreground Micro-Sparks (50 desktop / 15 mobile, box 750x600x6000, 6.0px, opacity 0.98, 6% Red, 6% Purple)
- * 3. Particle System: BufferGeometry with Float32Array positions and colors.
- * 4. Camera Rig: Mouse parallax (lerp delta * 3 & subtle tilt, desktop only) + Scroll Z-travel via Cosine S-curve.
- * 5. Atmospheric Lighting: ambientLight (#D8D8D5, 0.45), directionalLight (#F2F2EE, 0.85),
- *    and two moving point lights (Red #E61924, Purple #8B5CF6) following camera.
- * 6. Memory Cleanup: full dispose() on all geometries, materials, textures, and renderer on unmount.
+ * Interactive Fullscreen 3D Cosmic Starfield + Gentle Winter Snowfall.
+ * Replaces the noisy morphing sphere with a clean, deep cyber-dark atmosphere
+ * and subtle New Year / Winter frost particles.
  */
 export default function Starfield() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -26,7 +15,10 @@ export default function Starfield() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Detect environment & device type
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
     const isMobile =
       typeof window !== "undefined" &&
       (window.innerWidth < 768 ||
@@ -35,10 +27,7 @@ export default function Starfield() {
     let width = window.innerWidth;
     let height = window.innerHeight;
 
-    // 1. SCENE SETUP
     const scene = new THREE.Scene();
-
-    // 2. CAMERA SETUP
     const fov = isMobile ? 58 : 45;
     const camera = new THREE.PerspectiveCamera(
       fov,
@@ -48,7 +37,6 @@ export default function Starfield() {
     );
     camera.position.set(0, 0, 0);
 
-    // 3. RENDERER SETUP
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -61,27 +49,12 @@ export default function Starfield() {
       return;
     }
 
-    renderer.setClearColor(0x020204, 1.0);
+    renderer.setClearColor(0x030308, 1.0);
     const dpr = isMobile ? 1.1 : Math.min(window.devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height);
 
-    // 4. ATMOSPHERIC LIGHTING
-    const ambientLight = new THREE.AmbientLight(0xd8d8d5, 0.45);
-    scene.add(ambientLight);
-
-    const directionalLight = new THREE.DirectionalLight(0xf2f2ee, 0.85);
-    directionalLight.position.set(0, 1000, 1000);
-    scene.add(directionalLight);
-
-    // Dynamic point lights that follow the camera
-    const redLight = new THREE.PointLight(0xe61924, 1.2, 180);
-    const purpleLight = new THREE.PointLight(0x8b5cf6, 0.65, 240);
-    scene.add(redLight);
-    scene.add(purpleLight);
-
-    // Generate crisp glowing circular star texture in memory
-    const createCircleTexture = () => {
+    const createSoftParticleTexture = () => {
       const texCanvas = document.createElement("canvas");
       texCanvas.width = 32;
       texCanvas.height = 32;
@@ -90,8 +63,8 @@ export default function Starfield() {
 
       const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
       grad.addColorStop(0, "rgba(255, 255, 255, 1)");
-      grad.addColorStop(0.35, "rgba(255, 255, 255, 1)");
-      grad.addColorStop(0.7, "rgba(255, 255, 255, 0.65)");
+      grad.addColorStop(0.3, "rgba(255, 255, 255, 0.92)");
+      grad.addColorStop(0.68, "rgba(224, 242, 254, 0.32)");
       grad.addColorStop(1, "rgba(255, 255, 255, 0)");
 
       ctx.fillStyle = grad;
@@ -102,9 +75,9 @@ export default function Starfield() {
       return texture;
     };
 
-    const particleTexture = createCircleTexture();
+    const particleTexture = createSoftParticleTexture();
 
-    // 5. 4-LAYER STARFIELD GENERATION
+    // 4-Layer Cosmic Starfield
     interface LayerConfig {
       count: number;
       boxX: number;
@@ -112,92 +85,74 @@ export default function Starfield() {
       boxZ: number;
       size: number;
       opacity: number;
-      colorGenerator: (index: number, count: number) => [number, number, number];
+      colorGenerator: () => [number, number, number];
       rotSpeed: number;
     }
 
-    const signalRed = new THREE.Color("#EB1A26");
-    const cyberPurple = new THREE.Color("#A661FA");
-    const nearRed = new THREE.Color("#F21F2E");
-    const nearPurple = new THREE.Color("#B36CFF");
-    const neonRed = new THREE.Color("#FF1E27");
-    const brightPurple = new THREE.Color("#C084FC");
-    const pureWhite = new THREE.Color(1, 1, 1);
+    const frostCyan = new THREE.Color("#BAE6FD");
+    const softViolet = new THREE.Color("#A855F7");
+    const winterAmber = new THREE.Color("#FDE68A");
 
     const layerConfigs: LayerConfig[] = [
-      // Layer 1: Deep Stars (far cosmic background)
       {
-        count: isMobile ? 180 : 1100,
+        count: isMobile ? 160 : 950,
         boxX: 4500,
         boxY: 3000,
         boxZ: 8500,
-        size: 1.8,
-        opacity: 0.65,
+        size: 1.6,
+        opacity: 0.55,
         colorGenerator: () => {
-          // Luminous monochrome brightness (0.35 to 0.75)
           const b = 0.35 + Math.random() * 0.4;
-          return [b, b, b];
+          return [b, b, Math.min(1, b + 0.06)];
         },
-        rotSpeed: 0.002,
+        rotSpeed: 0.0018,
       },
-      // Layer 2: Mid Stars (main volume)
       {
-        count: isMobile ? 100 : 600,
+        count: isMobile ? 90 : 520,
         boxX: 3000,
         boxY: 2000,
         boxZ: 8000,
-        size: 2.8,
-        opacity: 0.78,
+        size: 2.4,
+        opacity: 0.7,
         colorGenerator: () => {
-          const rand = Math.random();
-          if (rand < 0.03) {
-            return [signalRed.r, signalRed.g, signalRed.b];
-          } else if (rand < 0.065) {
-            return [cyberPurple.r, cyberPurple.g, cyberPurple.b];
-          }
-          // Neutral silver-white
-          const w = 0.88 + Math.random() * 0.12;
+          const r = Math.random();
+          if (r < 0.05) return [frostCyan.r, frostCyan.g, frostCyan.b];
+          if (r < 0.09) return [softViolet.r, softViolet.g, softViolet.b];
+          const w = 0.85 + Math.random() * 0.15;
           return [w, w, 1.0];
         },
-        rotSpeed: 0.005,
+        rotSpeed: 0.004,
       },
-      // Layer 3: Near Stars (closer volume and presence)
       {
-        count: isMobile ? 40 : 200,
+        count: isMobile ? 35 : 160,
         boxX: 1600,
         boxY: 1200,
         boxZ: 7500,
-        size: 4.2,
-        opacity: 0.88,
+        size: 3.6,
+        opacity: 0.8,
         colorGenerator: () => {
-          const rand = Math.random();
-          if (rand < 0.04) {
-            return [nearRed.r, nearRed.g, nearRed.b];
-          } else if (rand < 0.08) {
-            return [nearPurple.r, nearPurple.g, nearPurple.b];
-          }
-          return [pureWhite.r, pureWhite.g, pureWhite.b];
+          const r = Math.random();
+          if (r < 0.06) return [frostCyan.r, frostCyan.g, frostCyan.b];
+          if (r < 0.11) return [softViolet.r, softViolet.g, softViolet.b];
+          if (r < 0.14) return [winterAmber.r, winterAmber.g, winterAmber.b]; // subtle warm festive spark
+          return [1, 1, 1];
         },
-        rotSpeed: 0.008,
+        rotSpeed: 0.0065,
       },
-      // Layer 4: Foreground Micro-Sparks (floating close)
       {
-        count: isMobile ? 15 : 50,
+        count: isMobile ? 12 : 40,
         boxX: 750,
         boxY: 600,
         boxZ: 6500,
-        size: 6.0,
-        opacity: 0.98,
+        size: 5.0,
+        opacity: 0.85,
         colorGenerator: () => {
-          const rand = Math.random();
-          if (rand < 0.06) {
-            return [neonRed.r, neonRed.g, neonRed.b];
-          } else if (rand < 0.12) {
-            return [brightPurple.r, brightPurple.g, brightPurple.b];
-          }
+          const r = Math.random();
+          if (r < 0.12) return [frostCyan.r, frostCyan.g, frostCyan.b];
+          if (r < 0.2) return [winterAmber.r, winterAmber.g, winterAmber.b];
           return [1, 1, 1];
         },
-        rotSpeed: 0.015,
+        rotSpeed: 0.011,
       },
     ];
 
@@ -213,13 +168,11 @@ export default function Starfield() {
       const colors = new Float32Array(cfg.count * 3);
 
       for (let i = 0; i < cfg.count; i++) {
-        // Distribute within box bounds directly in front of camera
-        // Camera travels along Z from Z = 0 to Z = -5200
         positions[i * 3] = (Math.random() - 0.5) * cfg.boxX;
         positions[i * 3 + 1] = (Math.random() - 0.5) * cfg.boxY;
         positions[i * 3 + 2] = -Math.random() * cfg.boxZ + 150;
 
-        const [r, g, b] = cfg.colorGenerator(i, cfg.count);
+        const [r, g, b] = cfg.colorGenerator();
         colors[i * 3] = r;
         colors[i * 3 + 1] = g;
         colors[i * 3 + 2] = b;
@@ -229,7 +182,6 @@ export default function Starfield() {
       geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
       geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 
-      // Crisp screen-space pixel sizing with Additive Blending for unmistakable visibility
       const material = new THREE.PointsMaterial({
         size: cfg.size,
         vertexColors: true,
@@ -252,7 +204,51 @@ export default function Starfield() {
       });
     });
 
-    // 6. CAMERA RIG, MOUSE PARALLAX & SCROLL INTERACTION
+    // Gentle Winter Snowfall Overlay Layer (fixed in camera space so snow drifts smoothly on every scroll depth)
+    const snowCount = prefersReducedMotion ? 0 : isMobile ? 28 : 68;
+    let snowPoints: THREE.Points | null = null;
+    let snowGeom: THREE.BufferGeometry | null = null;
+    let snowMat: THREE.PointsMaterial | null = null;
+    const snowSpeeds = new Float32Array(snowCount);
+    const snowPhases = new Float32Array(snowCount);
+
+    if (snowCount > 0) {
+      const snowPos = new Float32Array(snowCount * 3);
+      const snowCol = new Float32Array(snowCount * 3);
+      for (let i = 0; i < snowCount; i++) {
+        snowPos[i * 3] = (Math.random() - 0.5) * 420;
+        snowPos[i * 3 + 1] = (Math.random() - 0.5) * 260;
+        snowPos[i * 3 + 2] = -80 - Math.random() * 220;
+
+        snowSpeeds[i] = 10 + Math.random() * 18;
+        snowPhases[i] = Math.random() * Math.PI * 2;
+
+        const isIceTint = Math.random() < 0.35;
+        snowCol[i * 3] = isIceTint ? 0.85 : 1.0;
+        snowCol[i * 3 + 1] = isIceTint ? 0.95 : 1.0;
+        snowCol[i * 3 + 2] = 1.0;
+      }
+
+      snowGeom = new THREE.BufferGeometry();
+      snowGeom.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+      snowGeom.setAttribute("color", new THREE.BufferAttribute(snowCol, 3));
+
+      snowMat = new THREE.PointsMaterial({
+        size: isMobile ? 4.2 : 5.2,
+        vertexColors: true,
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        map: particleTexture || undefined,
+      });
+
+      snowPoints = new THREE.Points(snowGeom, snowMat);
+      scene.add(snowPoints);
+    }
+
+    // Camera Rig, Mouse Parallax & Scroll Z-Travel
     let pointerX = 0;
     let pointerY = 0;
     let targetCameraX = 0;
@@ -265,14 +261,14 @@ export default function Starfield() {
       pointerX = (e.clientX / window.innerWidth) * 2 - 1;
       pointerY = (e.clientY / window.innerHeight) * 2 - 1;
 
-      targetCameraX = pointerX * 80;
-      targetCameraY = -pointerY * 60;
+      targetCameraX = pointerX * 65;
+      targetCameraY = -pointerY * 45;
 
-      targetTiltY = -pointerX * 0.025;
-      targetTiltX = pointerY * 0.018;
+      targetTiltY = -pointerX * 0.02;
+      targetTiltX = pointerY * 0.015;
     };
 
-    if (!isMobile) {
+    if (!isMobile && !prefersReducedMotion) {
       window.addEventListener("mousemove", onPointerMove, { passive: true });
     }
 
@@ -283,16 +279,13 @@ export default function Starfield() {
         1
       );
       const progress = Math.min(Math.max(scrollY / maxScroll, 0), 1);
-
-      // Smooth Cosine S-curve from Z = 0 down into Z = -5200
       const sCurve = (1 - Math.cos(progress * Math.PI)) / 2;
-      targetCameraZ = -sCurve * 5200;
+      targetCameraZ = -sCurve * 4800;
     };
 
     updateScrollProgress();
     window.addEventListener("scroll", updateScrollProgress, { passive: true });
 
-    // Handle Window Resize
     const onResize = () => {
       if (!canvas || !renderer) return;
       width = window.innerWidth;
@@ -309,7 +302,6 @@ export default function Starfield() {
 
     window.addEventListener("resize", onResize, { passive: true });
 
-    // 7. PAGE VISIBILITY API & RENDER LOOP
     let animationFrameId = 0;
     let lastTime = performance.now();
     let isRendering = true;
@@ -320,38 +312,40 @@ export default function Starfield() {
 
       const delta = Math.min((time - lastTime) / 1000, 0.1);
       lastTime = time;
-
-      // Rotate star layers independently
       const timeSec = time * 0.001;
-      for (let i = 0; i < starMeshes.length; i++) {
-        const item = starMeshes[i];
-        item.points.rotation.y = timeSec * item.rotSpeed;
+
+      if (!prefersReducedMotion) {
+        for (let i = 0; i < starMeshes.length; i++) {
+          starMeshes[i].points.rotation.y = timeSec * starMeshes[i].rotSpeed;
+        }
       }
 
-      // Camera Rig physics
       const lerpSpeed = Math.min(delta * 3.0, 0.25);
 
-      if (!isMobile) {
+      if (!isMobile && !prefersReducedMotion) {
         camera.position.x += (targetCameraX - camera.position.x) * lerpSpeed;
         camera.position.y += (targetCameraY - camera.position.y) * lerpSpeed;
         camera.rotation.y += (targetTiltY - camera.rotation.y) * lerpSpeed;
         camera.rotation.x += (targetTiltX - camera.rotation.x) * lerpSpeed;
       }
 
-      // Scroll Z-travel interpolation
       camera.position.z += (targetCameraZ - camera.position.z) * lerpSpeed;
 
-      // Move Point Lights along with Camera
-      redLight.position.set(
-        camera.position.x - 35,
-        camera.position.y + 20,
-        camera.position.z - 30
-      );
-      purpleLight.position.set(
-        camera.position.x + 35,
-        camera.position.y - 20,
-        camera.position.z - 40
-      );
+      // Update snowfall so it tracks camera Z and drifts gracefully downwards
+      if (snowPoints && snowGeom) {
+        snowPoints.position.set(camera.position.x, camera.position.y, camera.position.z);
+        const posAttr = snowGeom.getAttribute("position") as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        for (let i = 0; i < snowCount; i++) {
+          arr[i * 3 + 1] -= snowSpeeds[i] * delta;
+          arr[i * 3] += Math.sin(timeSec * 0.7 + snowPhases[i]) * 7.5 * delta;
+          if (arr[i * 3 + 1] < -135) {
+            arr[i * 3 + 1] = 135;
+            arr[i * 3] = (Math.random() - 0.5) * 420;
+          }
+        }
+        posAttr.needsUpdate = true;
+      }
 
       if (renderer) {
         renderer.render(scene, camera);
@@ -377,40 +371,27 @@ export default function Starfield() {
     document.addEventListener("visibilitychange", onVisibilityChange);
     animationFrameId = requestAnimationFrame(render);
 
-    // 8. DISPOSAL AND CLEANUP
     return () => {
       isRendering = false;
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-      }
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
 
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", updateScrollProgress);
-      if (!isMobile) {
+      if (!isMobile && !prefersReducedMotion) {
         window.removeEventListener("mousemove", onPointerMove);
       }
 
-      // Dispose lights
-      scene.remove(ambientLight);
-      ambientLight.dispose();
-      scene.remove(directionalLight);
-      directionalLight.dispose();
-      scene.remove(redLight);
-      redLight.dispose();
-      scene.remove(purpleLight);
-      purpleLight.dispose();
-
-      // Dispose Starfield layers
       starMeshes.forEach((item) => {
         scene.remove(item.points);
         item.geometry.dispose();
         item.material.dispose();
       });
 
-      if (particleTexture) {
-        particleTexture.dispose();
-      }
+      if (snowPoints) scene.remove(snowPoints);
+      if (snowGeom) snowGeom.dispose();
+      if (snowMat) snowMat.dispose();
+      if (particleTexture) particleTexture.dispose();
 
       if (renderer) {
         renderer.dispose();

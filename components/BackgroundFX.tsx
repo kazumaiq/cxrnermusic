@@ -3,10 +3,7 @@
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 
-const CxrnerUniverseCanvas = dynamic(
-  () => import("./3d/CxrnerUniverseCanvas"),
-  { ssr: false }
-);
+const Starfield = dynamic(() => import("./visual/Starfield"), { ssr: false });
 
 export default function BackgroundFX() {
   const pathname = usePathname() || "";
@@ -23,32 +20,18 @@ export default function BackgroundFX() {
 
   return (
     <div
-      className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#0B0718]"
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#05040A]"
       aria-hidden="true"
     >
-      {/* 1. Vivid Cosmic Universe Layer */}
-      <CxrnerUniverseCanvas />
+      {/* 1. Clean 4-Layer 3D Starfield + Gentle Winter Snowfall */}
+      <Starfield />
 
-      {/* 2. Subtle Velvet Violet Ambient Mesh */}
+      {/* 2. Subtle Winter Aurora Ambient Lighting (Frost Cyan + Deep Violet) */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 85% 50% at 50% -6%, rgba(139, 92, 246, 0.24) 0%, transparent 62%), radial-gradient(circle at 85% 22%, rgba(34, 211, 238, 0.1) 0%, transparent 45%), radial-gradient(circle at 15% 82%, rgba(168, 85, 247, 0.14) 0%, transparent 48%), linear-gradient(180deg, rgba(11,7,24,0.28) 0%, rgba(11,7,24,0.12) 45%, rgba(11,7,24,0.72) 100%)",
-        }}
-      />
-
-      {/* 3. Crisp Low-Noise Surface Grid */}
-      <div
-        className="absolute inset-0 opacity-[0.1]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(230, 225, 250, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(230, 225, 250, 0.05) 1px, transparent 1px)",
-          backgroundSize: "76px 76px",
-          maskImage:
-            "radial-gradient(ellipse 80% 70% at 50% 35%, black 35%, transparent 100%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse 80% 70% at 50% 35%, black 35%, transparent 100%)",
+            "radial-gradient(ellipse 80% 48% at 22% -5%, rgba(139, 92, 246, 0.16) 0%, transparent 60%), radial-gradient(ellipse 70% 42% at 82% 8%, rgba(56, 189, 248, 0.1) 0%, transparent 56%), radial-gradient(circle at 50% 95%, rgba(168, 85, 247, 0.08) 0%, transparent 50%)",
         }}
       />
     </div>

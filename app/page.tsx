@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Radio, Send, Sparkles, ShieldCheck, Globe, Disc3 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Radio, Send, Sparkles, Globe, Disc3, Snowflake } from "lucide-react";
 import Container from "../components/Container";
-import IntroSequence from "../components/visual/IntroSequence";
 import ScrollChoreographer from "../components/visual/ScrollChoreographer";
 import InteractiveAudioPreview from "../components/InteractiveAudioPreview";
-import HeroHudControls from "../components/visual/HeroHudControls";
+import VinylCanvas from "../components/3d/VinylCanvas";
 import CxrnerDropHeroCard from "../components/drop/CxrnerDropHeroCard";
 import CxrnerDropShowcaseSection from "../components/drop/CxrnerDropShowcaseSection";
 import BeatLaunchpad from "../components/visual/BeatLaunchpad";
@@ -84,33 +83,32 @@ export default async function HomePage() {
 
   return (
     <div className="relative min-h-[100svh] text-white selection:bg-[#8737FF] selection:text-white">
-      <IntroSequence />
       <ScrollChoreographer />
 
       {/* =================================================================
-          01 // HERO STAGE (Uncluttered Monumental Composition + 3D Core)
+          01 // HERO STAGE (Clean Studio Composition + 3D Vinyl Showcase)
           ================================================================= */}
       <section
         id="hero"
-        className="relative min-h-[100svh] flex items-center pt-24 sm:pt-28 pb-16 sm:pb-20 overflow-hidden"
+        className="relative min-h-[100svh] flex items-center pt-24 sm:pt-28 pb-16 sm:pb-24 overflow-hidden"
       >
         <Container className="relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-            {/* Left Architectural Column */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+            {/* Left Studio Column */}
             <div className="lg:col-span-7 space-y-6 sm:space-y-8">
-              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/[0.08] border border-white/20 backdrop-blur-xl">
-                <span className="w-2 h-2 rounded-full bg-[#22D3EE] shadow-[0_0_8px_#22D3EE] animate-pulse" />
-                <span className="font-sans text-xs font-bold text-white">
-                  Независимый музыкальный лейбл · Роялти 70/30
+              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-sky-400/[0.08] border border-sky-300/25 backdrop-blur-xl">
+                <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+                <span className="font-sans text-xs font-semibold text-sky-100">
+                  Winter Edition &rsquo;26–&rsquo;27 · Независимый лейбл · Роялти 70/30
                 </span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <h1 className="font-display font-extrabold text-[13vw] sm:text-7xl xl:text-[84px] tracking-[-0.03em] leading-[0.94] text-white">
                   <span className="block text-white">CXRNER</span>
                   <span className="block text-violet-energy">MUSIC</span>
                 </h1>
-                <p className="text-sm sm:text-base lg:text-lg text-[#E6E1FA] max-w-xl leading-relaxed font-sans pt-1">
+                <p className="text-sm sm:text-base lg:text-lg text-[#E6E1FA]/90 max-w-xl leading-relaxed font-sans pt-1">
                   Выпускайте треки на 150+ площадок мира за 2 минуты, создавайте умные смарт-ссылки и отслеживайте каждый этап прямо в Telegram.
                 </p>
               </div>
@@ -138,11 +136,11 @@ export default async function HomePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 max-w-2xl">
                 <Link
                   href="/link"
-                  className="group relative flex items-center justify-between gap-3.5 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#13213A]/95 to-[#161031]/95 border border-[#22D3EE]/40 hover:border-[#22D3EE]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_18px_40px_rgba(7,4,18,0.55)] hover:-translate-y-0.5 transition-all duration-300 overflow-hidden"
+                  className="group relative flex items-center justify-between gap-3.5 p-4 sm:p-5 rounded-2xl bg-[#0D1324]/75 border border-sky-400/25 hover:border-sky-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_36px_rgba(4,3,14,0.5)] hover:-translate-y-0.5 transition-all duration-300 overflow-hidden backdrop-blur-xl"
                 >
-                  <div className="pointer-events-none absolute -right-8 -top-8 w-28 h-28 rounded-full bg-[#22D3EE]/16 blur-2xl group-hover:bg-[#22D3EE]/30 transition-colors" />
+                  <div className="pointer-events-none absolute -right-8 -top-8 w-28 h-28 rounded-full bg-sky-400/12 blur-2xl group-hover:bg-sky-400/25 transition-colors" />
                   <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-                    <div className="w-12 h-12 rounded-xl bg-[#22D3EE]/15 border border-[#22D3EE]/45 flex items-center justify-center text-[#22D3EE] shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-sky-400/12 border border-sky-300/30 flex items-center justify-center text-sky-300 shrink-0">
                       <Radio className="w-5 h-5" />
                     </div>
                     <div className="min-w-0 space-y-0.5">
@@ -150,36 +148,46 @@ export default async function HomePage() {
                         <span className="font-display font-extrabold text-sm text-white">
                           CXRNER LINK
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#22D3EE] text-[10px] font-sans font-extrabold text-[#0B0718]">
+                        <span className="px-2 py-0.5 rounded-full bg-sky-300 text-[10px] font-sans font-extrabold text-[#0B0718]">
                           FREE
                         </span>
                       </div>
-                      <p className="font-sans text-xs text-[#DED8F6] truncate">
+                      <p className="font-sans text-xs text-[#DED8F6]/85 truncate">
                         Смарт-ссылки · Pre-save · Клики
                       </p>
                     </div>
                   </div>
-                  <div className="relative z-10 w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white group-hover:bg-[#22D3EE] group-hover:text-[#0B0718] transition-all shrink-0">
+                  <div className="relative z-10 w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white group-hover:bg-sky-300 group-hover:text-[#0B0718] transition-all shrink-0">
                     <ArrowRight className="w-3.5 h-3.5" />
                   </div>
                 </Link>
 
                 <CxrnerDropHeroCard />
               </div>
-
-              <HeroHudControls />
             </div>
 
-            {/* Right Studio Stage: Balanced space around 3D Core + Studio Audio Unit */}
-            <div className="lg:col-span-5 flex flex-col justify-end lg:pt-24">
-              <div className="cxr-panel-chrome rounded-3xl p-4 sm:p-5">
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/15">
+            {/* Right Studio Stage: Single Clean 3D Vinyl + Studio Audio Player */}
+            <div className="lg:col-span-5 flex flex-col gap-4">
+              <div className="cxr-panel-chrome rounded-3xl p-4 sm:p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
                   <div className="flex items-center gap-2 font-sans text-xs font-semibold text-[#E6E1FA]">
                     <Disc3 className="w-4 h-4 text-[#C084FC]" />
                     <span>Выбор редакции · 24-bit</span>
                   </div>
-                  <span className="font-sans text-xs font-bold text-[#22D3EE]">LIVE</span>
+                  <span className="inline-flex items-center gap-1.5 font-sans text-[11px] font-bold text-sky-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-300 animate-pulse" />
+                    LIVE
+                  </span>
                 </div>
+
+                <div className="w-full max-w-[300px] sm:max-w-[330px] mx-auto py-1">
+                  <VinylCanvas
+                    featuredTitle={heroTrack.title}
+                    featuredArtist={heroTrack.artist}
+                    featuredCover={heroTrack.cover}
+                  />
+                </div>
+
                 <InteractiveAudioPreview track={heroTrack} />
               </div>
             </div>
@@ -188,16 +196,16 @@ export default async function HomePage() {
       </section>
 
       {/* Architectural Ticker Band */}
-      <div className="relative z-10 border-y border-white/10 bg-[#040307]/85 backdrop-blur-xl py-3.5 overflow-hidden select-none">
+      <div className="relative z-10 border-y border-white/10 bg-[#05040A]/75 backdrop-blur-xl py-3.5 overflow-hidden select-none">
         <div className="flex items-center gap-10 whitespace-nowrap animate-marquee font-mono text-[11px] uppercase tracking-[0.26em] text-[#D9D9E2]/60">
-          <span>CXRNER MUSIC ECOSYSTEM</span>
-          <span className="text-[#00F0FF]">◆</span>
+          <span>❄️ CXRNER WINTER EDITION 2027</span>
+          <span className="text-sky-300">✦</span>
           <span>70 / 30 TRANSPARENT ROYALTY</span>
-          <span className="text-[#B46BFF]">◆</span>
+          <span className="text-[#C084FC]">◆</span>
           <span>150+ STREAMING DSPs</span>
-          <span className="text-[#00F0FF]">◆</span>
+          <span className="text-sky-300">✦</span>
           <span>CXRNER LINK SMART ROUTING</span>
-          <span className="text-[#B46BFF]">◆</span>
+          <span className="text-[#C084FC]">◆</span>
           <span>CXRNER DROP SPECIMEN ARCHIVE</span>
           <span className="text-[#00F0FF]">◆</span>
           <span>CXRNER ID ARTISTS NETWORK</span>
@@ -209,7 +217,7 @@ export default async function HomePage() {
       {/* =================================================================
           02 // ABOUT & TELEMETRY
           ================================================================= */}
-      <section id="about" className="relative z-10 py-20 sm:py-28">
+      <section id="about" className="relative z-10 py-24 sm:py-32">
         <Container className="space-y-14">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-3">
@@ -261,7 +269,7 @@ export default async function HomePage() {
       {/* =================================================================
           03 // CXRNER LINK SHOWCASE
           ================================================================= */}
-      <section id="cxrner-link" className="relative z-10 py-20 sm:py-28">
+      <section id="cxrner-link" className="relative z-10 py-24 sm:py-32">
         <Container>
           <CxrnerLinkSection />
         </Container>
@@ -272,7 +280,7 @@ export default async function HomePage() {
       {/* =================================================================
           04 // CXRNER DROP ARCHIVE SHOWCASE (REAL ZIP SPECIMENS)
           ================================================================= */}
-      <section id="cxrner-drop" className="relative z-10 py-20 sm:py-28">
+      <section id="cxrner-drop" className="relative z-10 py-24 sm:py-32">
         <Container>
           <CxrnerDropShowcaseSection />
         </Container>
@@ -283,7 +291,7 @@ export default async function HomePage() {
       {/* =================================================================
           05 // RELEASES CATALOG
           ================================================================= */}
-      <section id="releases" className="relative z-10 py-20 sm:py-28">
+      <section id="releases" className="relative z-10 py-24 sm:py-32">
         <Container className="space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -311,7 +319,7 @@ export default async function HomePage() {
       {/* =================================================================
           06 // ARTISTS ROSTER
           ================================================================= */}
-      <section id="artists" className="relative z-10 py-20 sm:py-28">
+      <section id="artists" className="relative z-10 py-24 sm:py-32">
         <Container className="space-y-10">
           <div className="space-y-2">
             <span className="font-sans text-xs font-bold uppercase tracking-wider text-[#C084FC]">
@@ -330,7 +338,7 @@ export default async function HomePage() {
       {/* =================================================================
           07 // DISTRIBUTION PIPELINE
           ================================================================= */}
-      <section id="distribution" className="relative z-10 py-20 sm:py-28">
+      <section id="distribution" className="relative z-10 py-24 sm:py-32">
         <Container className="space-y-10">
           <div className="space-y-2">
             <span className="font-sans text-xs font-bold uppercase tracking-wider text-[#22D3EE]">
@@ -349,7 +357,7 @@ export default async function HomePage() {
       {/* =================================================================
           08 // WHY CXRNER & FAQ
           ================================================================= */}
-      <section id="why-cxrner" className="relative z-10 py-20 sm:py-28">
+      <section id="why-cxrner" className="relative z-10 py-24 sm:py-32">
         <Container className="space-y-20">
           <div className="space-y-10">
             <div className="space-y-2">
@@ -380,16 +388,16 @@ export default async function HomePage() {
       {/* =================================================================
           09 // FINAL PORTAL CTA
           ================================================================= */}
-      <section id="send-release" className="relative z-10 py-16 sm:py-24">
+      <section id="send-release" className="relative z-10 py-20 sm:py-28">
         <Container>
-          <div className="cxr-panel-chrome rounded-3xl p-8 sm:p-14 text-center space-y-7 relative overflow-hidden">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 font-mono text-[10px] uppercase tracking-[0.24em] text-[#D9D9E2]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#00F0FF]" />
-              <span>A&amp;R SUBMISSION PORTAL // OPEN</span>
+          <div className="cxr-panel-chrome rounded-3xl p-8 sm:p-16 text-center space-y-7 relative overflow-hidden">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-200/40 to-transparent" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-400/[0.08] border border-sky-300/25 font-sans text-xs font-semibold text-sky-100">
+              <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+              <span>Приём релизов на зиму &rsquo;26–&rsquo;27 открыт</span>
             </div>
 
-            <h2 className="font-display font-black text-3xl sm:text-5xl md:text-6xl uppercase tracking-tight text-white leading-[0.95] max-w-3xl mx-auto">
+            <h2 className="font-display font-black text-3xl sm:text-5xl md:text-6xl tracking-tight text-white leading-[0.98] max-w-3xl mx-auto">
               Готов выпустить релиз с <span className="text-violet-energy">CXRNER</span>?
             </h2>
 

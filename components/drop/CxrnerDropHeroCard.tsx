@@ -7,7 +7,7 @@ export default function CxrnerDropHeroCard() {
   return (
     <Link
       href="/drop"
-      className="group relative flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#120C1E]/95 to-[#06040A]/95 border border-[#B46BFF]/35 hover:border-[#B46BFF]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_18px_40px_rgba(0,0,0,0.65)] hover:-translate-y-0.5 transition-all duration-300 overflow-hidden"
+      className="group relative flex items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-[#120C21]/75 border border-[#B46BFF]/25 hover:border-[#B46BFF]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_36px_rgba(4,3,14,0.5)] hover:-translate-y-0.5 transition-all duration-300 overflow-hidden backdrop-blur-xl"
     >
       <div className="pointer-events-none absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#8737FF]/20 blur-2xl group-hover:bg-[#8737FF]/35 transition-colors" />
 

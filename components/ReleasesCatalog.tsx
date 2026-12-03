@@ -187,15 +187,8 @@ function TiltCoverFrame({
           />
         )}
 
-        {/* Volumetric Chrome Sheen Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-[#050407]/85 via-transparent to-[#B46BFF]/15 opacity-70 group-hover:opacity-45 transition duration-500" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition duration-500 pointer-events-none" />
-
-        <div className="absolute top-3 left-3 flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded-full bg-[#050407]/80 backdrop-blur-md border border-white/15 font-mono text-[9px] uppercase tracking-[0.22em] text-[#D9D9E2]">
-            {indexLabel}
-          </span>
-        </div>
+        {/* Subtle sheen without obscuring cover art */}
+        <div className="absolute inset-0 bg-gradient-to-tr from-[#05040A]/35 via-transparent to-white/10 opacity-45 group-hover:opacity-20 transition duration-500 pointer-events-none" />
       </div>
     </div>
   );
@@ -285,13 +278,15 @@ export default function ReleasesCatalog({ initialReleases, cxrnerIdMap }: Releas
       {spotlight && (
         <div
           data-reveal="clip-photo"
-          className="relative rounded-3xl border border-[#D9D9E2]/12 bg-[#090611]/75 backdrop-blur-2xl p-5 sm:p-8 lg:p-10 overflow-hidden shadow-[0_30px_90px_rgba(5,4,7,0.9)]"
+          className="relative rounded-3xl border border-white/10 bg-[#0B0816]/75 backdrop-blur-2xl p-6 sm:p-8 lg:p-10 overflow-hidden shadow-[0_28px_80px_rgba(4,3,12,0.75)]"
         >
-          <div className="absolute -top-32 -right-32 w-96 h-96 bg-[#8737FF]/20 rounded-full blur-[130px] pointer-events-none" />
+          {/* Soft Apple Music style ambient artwork glow */}
+          <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#8B5CF6]/18 blur-[120px]" />
+          <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-sky-400/12 blur-[120px]" />
 
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Large 3D Tilt Artwork */}
-            <div className="lg:col-span-5 max-w-[420px] w-full mx-auto lg:mx-0">
+            <div className="lg:col-span-5 max-w-[400px] w-full mx-auto lg:mx-0">
               <div className="group" data-cursor="3D ART">
                 <TiltCoverFrame
                   cover={spotlight.cover}
@@ -305,9 +300,9 @@ export default function ReleasesCatalog({ initialReleases, cxrnerIdMap }: Releas
             {/* Editorial Metadata & Streaming Links */}
             <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#B46BFF]/35 bg-[#8737FF]/10 font-mono text-[10px] uppercase tracking-[0.25em] text-[#B46BFF] mb-4">
-                  <Sparkles className="w-3 h-3" />
-                  <span>SELECTED RELEASE // CXRNER CATALOG</span>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/15 bg-white/[0.06] font-sans text-[11px] font-semibold text-[#E6E1FA] mb-4">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C084FC]" />
+                  <span>Релиз в каталоге лейбла</span>
                 </div>
 
                 <h3 className="font-display font-black text-3xl sm:text-4xl md:text-5xl text-white uppercase tracking-tight leading-[0.95] transition-all duration-300">

@@ -249,7 +249,7 @@ export default function InteractiveAudioPreview({ track }: AudioPreviewProps) {
   const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div className="w-full rounded-2xl p-3.5 sm:p-4 border border-[#D9D9E2]/12 hover:border-[#B46BFF]/45 transition-all duration-300 bg-[#090611]/80 backdrop-blur-2xl shadow-[0_20px_50px_rgba(5,4,7,0.85)]">
+    <div className="w-full rounded-2xl p-3.5 sm:p-4 border border-white/10 hover:border-[#B46BFF]/40 transition-all duration-300 bg-[#0B0816]/80 backdrop-blur-2xl shadow-[0_18px_45px_rgba(4,3,10,0.75)]">
       <audio ref={audioRef} src={audioSrc} preload="none" playsInline />
 
       <div className="flex items-center justify-between gap-3">
@@ -335,7 +335,7 @@ export default function InteractiveAudioPreview({ track }: AudioPreviewProps) {
                 }`}
               />
               <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-[#D9D9E2]/70">
-                {isPlaying ? "LIVE AUDIO -> 3D CORE" : "FEATURED RELEASE"}
+                {isPlaying ? "NOW PLAYING · STUDIO MASTER" : "FEATURED RELEASE"}
               </span>
             </div>
             <h4 className="font-display font-bold text-sm sm:text-base tracking-tight text-white uppercase truncate leading-tight mt-0.5">

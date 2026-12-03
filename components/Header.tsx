@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Radio, Box, User, ArrowUpRight } from "lucide-react";
+import { Radio, Box, User, ArrowUpRight, Snowflake } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabaseClient";
 import SfxToggle from "./visual/SfxToggle";
 import MobileMenu from "./MobileMenu";
@@ -83,9 +83,18 @@ export default function Header() {
             />
           </div>
           <div className="flex flex-col leading-none">
-            <span className="font-display font-extrabold text-sm sm:text-base tracking-tight text-white">
-              CXRNER
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-display font-extrabold text-sm sm:text-base tracking-tight text-white">
+                CXRNER
+              </span>
+              <span
+                title="Winter Edition '26–'27"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-400/12 border border-sky-300/25 text-[9px] font-mono font-bold text-sky-200"
+              >
+                <Snowflake className="w-2.5 h-2.5 text-sky-300" />
+                <span>27</span>
+              </span>
+            </div>
             <span className="font-sans text-[10px] font-semibold text-[#C9C1EA] mt-0.5">
               Music Label
             </span>
