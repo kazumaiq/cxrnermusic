@@ -32,14 +32,11 @@ export async function generateMetadata(
     openGraph: {
       title,
       description: desc,
-      images: [
-        {
-          url: profile.avatar_url && !profile.avatar_url.startsWith("data:") ? profile.avatar_url : "/logo.png",
-          width: 600,
-          height: 600,
-          alt: profile.display_name,
-        },
-      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: desc,
     },
   };
 }

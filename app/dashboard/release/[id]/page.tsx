@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import Container from "../../../../components/Container";
 import ReleaseRealtimeSection from "../../../../components/ReleaseRealtimeSection";
+import StoriesPosterButton from "../../../../components/StoriesPosterButton";
 import { getSupabaseServerClient } from "../../../../lib/supabaseServer";
 import {
   ArrowLeft,
@@ -159,15 +160,29 @@ export default async function ReleaseDetailsPage({ params }: PageProps) {
             </p>
           </div>
 
-          <a
-            href="https://t.me/moder_cxrner_bot"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full glass-badge border border-white/15 text-xs font-semibold text-white/80 hover:text-white hover:border-aqua transition self-start md:self-auto"
-          >
-            <Send className="w-3.5 h-3.5 text-aqua" />
-            Поддержка модерации
-          </a>
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+            {["approved", "published", "uploaded", "released"].includes(
+              String(form.status || "").toLowerCase()
+            ) && (
+              <StoriesPosterButton
+                title={form.track_name || "CXRNER RELEASE"}
+                subtitle={form.artist_name || "CXRNER Artist"}
+                coverUrl={payload.cover_link || "/logo.png"}
+                shareUrl={`/dashboard/release/${form.id}`}
+                badgeText={form.upc ? `OUT NOW · UPC ${form.upc}` : "OUT NOW // CXRNER MUSIC"}
+                fileName={`cxrner-release-${form.id.slice(0, 8)}.png`}
+              />
+            )}
+            <a
+              href="https://t.me/moder_cxrner_bot"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full glass-badge border border-white/15 text-xs font-semibold text-white/80 hover:text-white hover:border-aqua transition"
+            >
+              <Send className="w-3.5 h-3.5 text-aqua" />
+              Поддержка модерации
+            </a>
+          </div>
         </div>
 
         {/* Realtime Status Stepper */}

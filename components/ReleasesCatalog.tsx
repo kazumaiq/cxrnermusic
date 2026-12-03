@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect, useRef, type MouseEvent } from "react";
 import Image from "next/image";
-import { Search, Disc3, ExternalLink, Music, ArrowUpRight, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Search, Disc3, ExternalLink, Music, ArrowUpRight, Sparkles, ShieldCheck } from "lucide-react";
 import type { ReleaseItem } from "../lib/releases";
 import { setUniverseAtmosphere } from "../lib/universeBridge";
 import { playReleaseChime } from "../lib/soundFX";
@@ -200,14 +201,31 @@ function TiltCoverFrame({
   );
 }
 
-interface ReleasesCatalogProps {
-  initialReleases: ReleaseItem[];
+interface CxrnerIdMeta {
+  username: string;
+  isVerified: boolean;
 }
 
-export default function ReleasesCatalog({ initialReleases }: ReleasesCatalogProps) {
+interface ReleasesCatalogProps {
+  initialReleases: ReleaseItem[];
+  cxrnerIdMap?: Record<string, CxrnerIdMeta>;
+}
+
+export default function ReleasesCatalog({ initialReleases, cxrnerIdMap }: ReleasesCatalogProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [liveCovers, setLiveCovers] = useState<Record<string, string>>({});
+
+  const resolveArtistCxrnerId = (artistName: string): CxrnerIdMeta | null => {
+    if (!cxrnerIdMap || !artistName) return null;
+    const direct = cxrnerIdMap[artistName.trim().toLowerCase()];
+    if (direct) return direct;
+    const primary = artistName
+      .split(/[,&]|ft\.?|feat\.?/i)[0]
+      ?.trim()
+      .toLowerCase();
+    return (primary && cxrnerIdMap[primary]) || null;
+  };
 
   const releasesToDisplay = useMemo(() => {
     const list =
@@ -296,9 +314,25 @@ export default function ReleasesCatalog({ initialReleases }: ReleasesCatalogProp
                   {spotlight.title}
                 </h3>
 
-                <p className="mt-2 font-sans text-base sm:text-lg font-semibold text-[#00F0FF]">
-                  {spotlight.artist}
-                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                  <p className="font-sans text-base sm:text-lg font-semibold text-[#00F0FF]">
+                    {spotlight.artist}
+                  </p>
+                  {(() => {
+                    const cid = resolveArtistCxrnerId(spotlight.artist);
+                    if (!cid) return null;
+                    return (
+                      <Link
+                        href={`/profile/${cid.username}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] hover:bg-[#8737FF]/30 border border-white/15 hover:border-[#B46BFF]/60 font-mono text-[10px] text-white transition"
+                      >
+                        {cid.isVerified && <ShieldCheck className="w-3 h-3 text-[#00F0FF]" />}
+                        <span>CXRNER ID @{cid.username}</span>
+                        <ArrowUpRight className="w-3 h-3 opacity-60" />
+                      </Link>
+                    );
+                  })()}
+                </div>
               </div>
 
               <div className="cosmic-hairline" />
@@ -424,9 +458,26 @@ export default function ReleasesCatalog({ initialReleases }: ReleasesCatalogProp
                     <h4 className="font-display font-bold text-base sm:text-lg text-white group-hover:text-[#B46BFF] transition uppercase tracking-tight truncate">
                       {release.title}
                     </h4>
-                    <p className="font-sans text-xs text-[#D9D9E2]/75 truncate mt-0.5">
-                      {release.artist}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <p className="font-sans text-xs text-[#D9D9E2]/75 truncate">
+                        {release.artist}
+                      </p>
+                      {(() => {
+                        const cid = resolveArtistCxrnerId(release.artist);
+                        if (!cid) return null;
+                        return (
+                          <Link
+                            href={`/profile/${cid.username}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 shrink-0 font-mono text-[10px] text-[#00F0FF] hover:underline"
+                            title={`Открыть CXRNER ID @${cid.username}`}
+                          >
+                            {cid.isVerified && <ShieldCheck className="w-2.5 h-2.5" />}
+                            <span>@{cid.username}</span>
+                          </Link>
+                        );
+                      })()}
+                    </div>
                   </div>
                 </div>
 

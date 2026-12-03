@@ -16,11 +16,13 @@ import WhyCxrnerSection from "../components/WhyCxrnerSection";
 import FaqAccordion from "../components/FaqAccordion";
 import { getReleases } from "../lib/releases";
 import { getArtists } from "../lib/artists";
+import { getFeaturedRelease } from "../lib/featured";
+import { listPublicArtistProfiles } from "../lib/ecosystemDb";
 import { faqItems } from "../data/site";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
-const HERO_TRACK = {
+const DEFAULT_HERO_TRACK = {
   title: "The Sadness of Reality",
   artist: "Neimeks",
   cover: "/covers/the-sadness-of-reality.jpg",
@@ -38,7 +40,47 @@ const LABEL_METRICS = [
 ];
 
 export default async function HomePage() {
-  const [releases, artists] = await Promise.all([getReleases(), getArtists()]);
+  const [releases, artists, featured, cxrnerProfiles] = await Promise.all([
+    getReleases(),
+    getArtists(),
+    getFeaturedRelease(),
+    listPublicArtistProfiles(100).catch(() => []),
+  ]);
+
+  const matchedHeroRelease = releases.find(
+    (r) =>
+      r.title.toLowerCase() === (featured?.title || "").toLowerCase() ||
+      r.artist.toLowerCase() === (featured?.artist || "").toLowerCase()
+  );
+
+  const heroTrack = {
+    title: featured?.title || DEFAULT_HERO_TRACK.title,
+    artist: featured?.artist || DEFAULT_HERO_TRACK.artist,
+    cover: featured?.cover || DEFAULT_HERO_TRACK.cover,
+    audioSrc:
+      !featured?.title ||
+      featured.title.toLowerCase().includes("sadness of reality")
+        ? DEFAULT_HERO_TRACK.audioSrc
+        : undefined,
+    genre: DEFAULT_HERO_TRACK.genre,
+    yandexUrl:
+      matchedHeroRelease?.links?.find((l) =>
+        l.label.toLowerCase().includes("яндекс")
+      )?.href || DEFAULT_HERO_TRACK.yandexUrl,
+    artistUrl: DEFAULT_HERO_TRACK.artistUrl,
+  };
+
+  // Build map from normalized artist name / id -> CXRNER ID username for showcase integration
+  const cxrnerIdByName: Record<string, { username: string; isVerified: boolean }> = {};
+  for (const prof of cxrnerProfiles) {
+    const info = { username: prof.username, isVerified: Boolean(prof.is_artist_verified) };
+    if (prof.username) {
+      cxrnerIdByName[prof.username.trim().toLowerCase()] = info;
+    }
+    if (prof.display_name) {
+      cxrnerIdByName[prof.display_name.trim().toLowerCase()] = info;
+    }
+  }
 
   return (
     <div className="relative min-h-[100svh] text-white selection:bg-[#8737FF] selection:text-white">
@@ -138,7 +180,7 @@ export default async function HomePage() {
                   </div>
                   <span className="font-sans text-xs font-bold text-[#22D3EE]">LIVE</span>
                 </div>
-                <InteractiveAudioPreview track={HERO_TRACK} />
+                <InteractiveAudioPreview track={heroTrack} />
               </div>
             </div>
           </div>
@@ -260,7 +302,7 @@ export default async function HomePage() {
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <ReleasesCatalog initialReleases={releases} />
+          <ReleasesCatalog initialReleases={releases} cxrnerIdMap={cxrnerIdByName} />
         </Container>
       </section>
 
@@ -279,7 +321,7 @@ export default async function HomePage() {
               Артисты <span className="text-violet-energy">CXRNER</span>
             </h2>
           </div>
-          <ArtistsShowcase artists={artists} />
+          <ArtistsShowcase artists={artists} cxrnerIdMap={cxrnerIdByName} />
         </Container>
       </section>
 

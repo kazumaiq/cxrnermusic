@@ -14,6 +14,7 @@ import SpecimenVisual from "@/components/drop/SpecimenVisual";
 import ItemInspectModal from "@/components/drop/ItemInspectModal";
 import HolographicPassModal from "@/components/profile/HolographicPassModal";
 import ProfileHeroCard from "@/components/profile/ProfileHeroCard";
+import StoriesPosterButton from "@/components/StoriesPosterButton";
 
 interface ProfileClientViewProps {
   profile: CxrnerProfile;
@@ -89,6 +90,15 @@ export default function ProfileClientView({
               <span className="font-mono text-xs text-[#D9D9E2]/65">
                 Закреплено {pinnedItems.length} из 6 (Всего: {totalInventoryCount})
               </span>
+              <StoriesPosterButton
+                title={profile.display_name || `@${profile.username}`}
+                subtitle={`@${profile.username}${profile.is_artist_verified ? " · VERIFIED" : ""}`}
+                coverUrl={profile.avatar_url || "/logo.png"}
+                shareUrl={`/profile/${profile.username}`}
+                badgeText={isCeo ? "FOUNDER & CEO // CXRNER ID" : "CXRNER ID // RESIDENT"}
+                fileName={`cxrner-id-${profile.username}.png`}
+                buttonLabel="Постер Stories (9:16)"
+              />
               <button
                 type="button"
                 onClick={handleShare}

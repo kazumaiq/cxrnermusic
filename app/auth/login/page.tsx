@@ -20,6 +20,8 @@ import {
   RefreshCw,
   ArrowRight,
   LogOut,
+  Send,
+  ExternalLink,
 } from "lucide-react";
 
 function LoginForm() {
@@ -34,6 +36,9 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+  const [tgLoading, setTgLoading] = useState(false);
+  const [tgToken, setTgToken] = useState<string | null>(null);
+  const [tgDeepLink, setTgDeepLink] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -194,6 +199,65 @@ function LoginForm() {
     } catch (err: any) {
       setError(localizeAuthError(err, "Ошибка авторизации через Google"));
       setGoogleLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!tgToken) return;
+    let active = true;
+
+    const timer = setInterval(async () => {
+      if (!active) return;
+      try {
+        const res = await fetch(`/api/auth/telegram/status?token=${encodeURIComponent(tgToken)}`, {
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => null);
+        if (!active) return;
+        if (data?.authenticated) {
+          clearInterval(timer);
+          setTgToken(null);
+          setTgDeepLink(null);
+          setTgLoading(false);
+          setSuccessRedirecting(redirectTarget);
+          window.location.assign(redirectTarget);
+        } else if (data?.expired) {
+          clearInterval(timer);
+          setTgToken(null);
+          setTgDeepLink(null);
+          setTgLoading(false);
+          setError("Ссылка для входа через Telegram истекла. Нажмите кнопку ещё раз.");
+        }
+      } catch {
+        // retry on next interval
+      }
+    }, 2000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [tgToken, redirectTarget]);
+
+  async function handleTelegramSignIn() {
+    setTgLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/auth/telegram/init", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data?.token || !data?.botDeepLink) {
+        throw new Error(data?.error || "Не удалось запустить вход через Telegram");
+      }
+      setTgToken(data.token);
+      setTgDeepLink(data.botDeepLink);
+      window.open(data.botDeepLink, "_blank", "noopener,noreferrer");
+    } catch (err: any) {
+      setError(err?.message || "Ошибка авторизации через Telegram");
+      setTgLoading(false);
     }
   }
 
@@ -604,6 +668,52 @@ function LoginForm() {
             </div>
           ) : (
             <>
+              {/* 1-Click Telegram Login */}
+              {tgToken && tgDeepLink ? (
+                <div className="p-4 rounded-2xl bg-[#229ED9]/10 border border-[#229ED9]/40 space-y-3 text-center">
+                  <div className="flex items-center justify-center gap-2 font-mono text-xs font-bold text-[#38BDF8] uppercase tracking-wider">
+                    <span className="w-3.5 h-3.5 border-2 border-[#38BDF8] border-t-transparent rounded-full animate-spin" />
+                    <span>Ждём подтверждения в Telegram...</span>
+                  </div>
+                  <p className="font-sans text-xs text-neutral-300 leading-relaxed">
+                    Нажмите <strong>«Запустить / Start»</strong> в открывшемся чате с ботом <strong>@moder_cxrner_bot</strong> — кабинет откроется автоматически.
+                  </p>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <a
+                      href={tgDeepLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#229ED9] hover:bg-[#1E8EC3] text-white font-mono text-[11px] font-bold uppercase tracking-wider transition"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Открыть бота</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTgToken(null);
+                        setTgDeepLink(null);
+                        setTgLoading(false);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 font-mono text-[11px] text-neutral-300 transition cursor-pointer"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleTelegramSignIn}
+                  disabled={loading || googleLoading || tgLoading}
+                  className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-gradient-to-r from-[#229ED9] to-[#1D7FC4] hover:from-[#29A9E6] hover:to-[#229ED9] text-white font-semibold text-xs sm:text-sm transition duration-200 shadow-[0_0_20px_rgba(34,158,217,0.3)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                >
+                  <Send className="w-4 h-4 flex-shrink-0" />
+                  <span>{tgLoading ? "Открываем Telegram..." : "Войти в 1 клик через Telegram"}</span>
+                </button>
+              )}
+
               {googleEnabled === true ? (
                 <>
                   <button
@@ -636,17 +746,17 @@ function LoginForm() {
                     )}
                     <span>{googleLoading ? "Подключение к Google..." : "Войти через Google"}</span>
                   </button>
-
-                  <div className="relative flex items-center justify-center">
-                    <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-white/10" />
-                    </div>
-                    <span className="relative px-3 bg-[#0a0a0e] font-mono text-[10px] text-neutral-500 uppercase tracking-widest">
-                      или по почте
-                    </span>
-                  </div>
                 </>
               ) : null}
+
+              <div className="relative flex items-center justify-center">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-white/10" />
+                </div>
+                <span className="relative px-3 bg-[#0a0a0e] font-mono text-[10px] text-neutral-500 uppercase tracking-widest">
+                  или по почте
+                </span>
+              </div>
 
               <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <div>

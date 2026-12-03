@@ -3,16 +3,31 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Disc3, Headphones } from "lucide-react";
+import { ArrowUpRight, Disc3, Headphones, ShieldCheck, Sparkles } from "lucide-react";
 import type { ArtistItem } from "../lib/artists";
+
+interface CxrnerIdMeta {
+  username: string;
+  isVerified: boolean;
+}
 
 interface ArtistsShowcaseProps {
   artists: ArtistItem[];
+  cxrnerIdMap?: Record<string, CxrnerIdMeta>;
 }
 
-export default function ArtistsShowcase({ artists }: ArtistsShowcaseProps) {
+export default function ArtistsShowcase({ artists, cxrnerIdMap }: ArtistsShowcaseProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(artists[0]?.id ?? null);
   const activeArtist = artists.find((a) => a.id === hoveredId) || artists[0];
+
+  const resolveCxrnerId = (artist: ArtistItem): CxrnerIdMeta | null => {
+    if (!cxrnerIdMap) return null;
+    return (
+      cxrnerIdMap[artist.id.trim().toLowerCase()] ||
+      cxrnerIdMap[artist.name.trim().toLowerCase()] ||
+      null
+    );
+  };
 
   return (
     <div className="space-y-10">
@@ -68,6 +83,26 @@ export default function ArtistsShowcase({ artists }: ArtistsShowcaseProps) {
                 <span>Профиль и дискография</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
+
+              {(() => {
+                const cid = resolveCxrnerId(activeArtist);
+                if (!cid) return null;
+                return (
+                  <Link
+                    href={`/profile/${cid.username}`}
+                    data-cursor="CXRNER ID"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#8737FF]/20 hover:bg-[#8737FF]/35 border border-[#B46BFF]/50 font-mono text-[11px] font-bold text-white transition"
+                  >
+                    {cid.isVerified ? (
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#00F0FF]" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 text-[#00F0FF]" />
+                    )}
+                    <span>CXRNER ID @{cid.username}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                );
+              })()}
 
               {activeArtist.links?.[0] && (
                 <a
@@ -159,17 +194,34 @@ export default function ArtistsShowcase({ artists }: ArtistsShowcaseProps) {
                   ))}
                 </div>
 
-                {artist.links?.[0] ? (
-                  <a
-                    href={artist.links[0].href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#B46BFF] hover:text-white transition whitespace-nowrap"
-                  >
-                    <Disc3 className="w-3 h-3" />
-                    <span>Музыка</span>
-                  </a>
-                ) : null}
+                {(() => {
+                  const cid = resolveCxrnerId(artist);
+                  if (cid) {
+                    return (
+                      <Link
+                        href={`/profile/${cid.username}`}
+                        className="inline-flex items-center gap-1 font-mono text-[10px] tracking-wider text-[#00F0FF] hover:text-white transition whitespace-nowrap"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>@{cid.username}</span>
+                      </Link>
+                    );
+                  }
+                  if (artist.links?.[0]) {
+                    return (
+                      <a
+                        href={artist.links[0].href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#B46BFF] hover:text-white transition whitespace-nowrap"
+                      >
+                        <Disc3 className="w-3 h-3" />
+                        <span>Музыка</span>
+                      </a>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
             </div>
           );

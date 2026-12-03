@@ -1779,6 +1779,56 @@ export async function getProfileByUsername(username: string): Promise<CxrnerProf
   return null;
 }
 
+let publicProfilesCache: { data: Array<{ username: string; display_name: string; is_artist_verified: boolean }>; expiresAt: number } | null = null;
+
+export async function listPublicArtistProfiles(
+  limit = 100
+): Promise<Array<{ username: string; display_name: string; is_artist_verified: boolean }>> {
+  const now = Date.now();
+  if (publicProfilesCache && now < publicProfilesCache.expiresAt) {
+    return publicProfilesCache.data.slice(0, limit);
+  }
+
+  const results: Array<{ username: string; display_name: string; is_artist_verified: boolean }> = [];
+  const seen = new Set<string>();
+
+  try {
+    const users = await listAllCabinetUsers(Math.min(limit * 2, 300));
+    for (const row of users) {
+      const p = row.profile || {};
+      const cid = p.cxrner_id as CxrnerProfile | undefined;
+      if (cid?.privacy_settings?.is_public === false || cid?.is_banned) continue;
+      const username = sanitizeUsername(String(cid?.username || p.username || ""));
+      if (!username || seen.has(username)) continue;
+      seen.add(username);
+      results.push({
+        username,
+        display_name: String(cid?.display_name || p.artist_name || p.display_name || username),
+        is_artist_verified: Boolean(cid?.is_artist_verified),
+      });
+    }
+  } catch {
+    // Fallback to local store
+  }
+
+  if (results.length === 0) {
+    const store = loadLocalStore();
+    for (const prof of Object.values(store.profiles)) {
+      if (prof.privacy_settings?.is_public === false || prof.is_banned) continue;
+      if (!prof.username || seen.has(prof.username)) continue;
+      seen.add(prof.username);
+      results.push({
+        username: prof.username,
+        display_name: prof.display_name || prof.username,
+        is_artist_verified: Boolean(prof.is_artist_verified),
+      });
+    }
+  }
+
+  publicProfilesCache = { data: results, expiresAt: now + 60000 };
+  return results.slice(0, limit);
+}
+
 export async function getProfileByUserId(
   userId: string,
   explicitEmail?: string | null

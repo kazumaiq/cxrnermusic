@@ -45,21 +45,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description: pageDesc,
       url: canonicalUrl,
       siteName: "CXRNER LINK",
-      images: [
-        {
-          url: link.cover_url,
-          width: 1200,
-          height: 1200,
-          alt: `${link.artist} — ${link.title}`,
-        },
-      ],
       type: "music.album",
     },
     twitter: {
       card: "summary_large_image",
       title: pageTitle,
       description: pageDesc,
-      images: [link.cover_url],
     },
     other: {
       "telegram:channel": "@cxrnermusic",

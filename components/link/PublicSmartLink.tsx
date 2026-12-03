@@ -22,6 +22,7 @@ import { getSmartLinkTheme } from "@/lib/smartLinkThemes";
 import { getSmartLinkUrl } from "@/lib/slug";
 import { ThemeAmbientBackground } from "./ThemeAmbientBackground";
 import { PlatformLogo, getPlatformVisualMeta } from "./PlatformLogo";
+import StoriesPosterButton from "@/components/StoriesPosterButton";
 
 export interface PlatformItem {
   id?: string;
@@ -957,8 +958,17 @@ export default function PublicSmartLink({
         )}
       </main>
 
-      {/* Footer Attribution */}
-      <footer className="relative z-10 pt-10 pb-2 text-center">
+      {/* Footer Attribution + 1-Click Stories Poster */}
+      <footer className="relative z-10 pt-8 pb-2 text-center flex flex-col items-center gap-3">
+        <StoriesPosterButton
+          title={link.title}
+          subtitle={link.artist}
+          coverUrl={link.cover_url}
+          shareUrl={publicUrl}
+          badgeText={link.is_out_now ? "OUT NOW // CXRNER LINK" : "PRE-SAVE // CXRNER LINK"}
+          accentColor={accentColor}
+          fileName={`cxrner-stories-${link.slug}.png`}
+        />
         <Link
           href="/link"
           className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 border border-white/10 hover:border-white/25 font-mono text-[10px] uppercase tracking-[0.22em] text-white/50 hover:text-white transition"

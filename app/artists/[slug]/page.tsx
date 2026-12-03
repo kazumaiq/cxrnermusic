@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import Container from "../../../components/Container";
 import { getArtist, getArtists } from "../../../lib/artists";
 import { getReleases } from "../../../lib/releases";
+import { getProfileByUsername, listPublicArtistProfiles } from "../../../lib/ecosystemDb";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -29,9 +30,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ArtistPage({ params }: Props) {
   const { slug } = await params;
-  const [artist, allReleases] = await Promise.all([getArtist(slug), getReleases()]);
+  const [artist, allReleases, directProfile, publicProfiles] = await Promise.all([
+    getArtist(slug),
+    getReleases(),
+    getProfileByUsername(slug).catch(() => null),
+    listPublicArtistProfiles(100).catch(() => []),
+  ]);
 
   if (!artist) notFound();
+
+  const matchedCxrnerProfile =
+    directProfile ||
+    publicProfiles.find(
+      (p) =>
+        p.username.toLowerCase() === artist.id.toLowerCase() ||
+        p.display_name.toLowerCase() === artist.name.toLowerCase()
+    ) ||
+    null;
 
   // Find tracks associated with this artist
   const artistReleases = allReleases.filter(
@@ -136,10 +151,19 @@ export default async function ArtistPage({ params }: Props) {
               ))}
             </div>
 
-            {/* External Links */}
-            {artist.links && artist.links.length > 0 && (
-              <div className="pt-2 flex flex-wrap gap-3">
-                {artist.links.map((link) => (
+            {/* External Links + Live CXRNER ID Profile */}
+            <div className="pt-2 flex flex-wrap gap-3">
+              {matchedCxrnerProfile && (
+                <Link
+                  href={`/profile/${matchedCxrnerProfile.username}`}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8737FF] to-[#5B21B6] hover:from-[#9D5CFF] hover:to-[#6D28D9] text-xs font-mono font-bold text-white shadow-[0_0_24px_rgba(135,55,255,0.4)] transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#00F0FF]" />
+                  <span>CXRNER ID: @{matchedCxrnerProfile.username}</span>
+                </Link>
+              )}
+              {artist.links &&
+                artist.links.map((link) => (
                   <a
                     key={link.label}
                     href={link.href}
@@ -151,8 +175,7 @@ export default async function ArtistPage({ params }: Props) {
                     <ExternalLink className="w-3 h-3 text-white/40" />
                   </a>
                 ))}
-              </div>
-            )}
+            </div>
           </div>
         </div>
 
