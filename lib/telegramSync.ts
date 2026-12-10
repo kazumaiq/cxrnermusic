@@ -237,7 +237,7 @@ export function buildTelegramCardText(opts: SyncMessageOptions): string {
       `Дата выхода: ${esc(p.date || "—")}`,
       `Жанр: ${esc(opts.genre || p.genre || "—")}`,
       `Язык: ${esc(p.meta_lang || "Русский")}`,
-      `Publisher: ${esc(p.publisher || "Team i8 Music")}`,
+      `Publisher: ${esc(p.publisher || "CXRNER MUSIC")}`,
       ``,
       `👤 <b>АРТИСТЫ</b>`,
       `Основной артист: <b>${esc(primary.stage_name || opts.artistName || p.nick || "—")}</b>`,

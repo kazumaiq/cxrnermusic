@@ -79,7 +79,6 @@ export default function SubmitReleasePage() {
   // CXRNER 4.0 Distribution State
   const [transferMethod, setTransferMethod] = useState<"cloud" | "telegram">("cloud");
   const [metaLang, setMetaLang] = useState("Русский");
-  const [publisher, setPublisher] = useState("Team i8 Music");
   const [composer, setComposer] = useState("");
   const [lyricist, setLyricist] = useState("");
   const [producer, setProducer] = useState("");
@@ -384,7 +383,7 @@ export default function SubmitReleasePage() {
           transfer_method: transferMethod,
           cloud_url: filesLink.trim() || null,
           meta_lang: metaLang,
-          publisher: publisher.trim() || "Team i8 Music",
+          publisher: "CXRNER MUSIC",
           artist_name: artistName.trim(),
           track_name: trackName.trim(),
           genre: genre.trim(),
@@ -714,19 +713,26 @@ export default function SubmitReleasePage() {
                       <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
                         Жанр музыки *
                       </label>
-                      <select
+                      <input
+                        type="text"
                         value={genre}
                         onChange={(e) => setGenre(e.target.value)}
+                        placeholder="Введите свой жанр (например: Phonk, Trap, Cloud Rap)"
                         required
-                        className="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/10 text-white text-sm focus:border-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none transition"
-                      >
-                        <option value="">Выберите жанр...</option>
-                        {genres.map((g) => (
-                          <option key={g} value={g} className="bg-night text-white">
+                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:border-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none transition"
+                      />
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {genres.filter((g) => g !== "Другой").map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => setGenre(g)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] border transition ${genre === g ? "bg-white text-black border-white font-bold" : "bg-black/40 text-white/70 border-white/10 hover:border-white/30"}`}
+                          >
                             {g}
-                          </option>
+                          </button>
                         ))}
-                      </select>
+                      </div>
                     </div>
 
                     <div>
@@ -1028,32 +1034,19 @@ export default function SubmitReleasePage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
-                        Music Publisher
-                      </label>
-                      <input
-                        type="text"
-                        value={publisher}
-                        onChange={(e) => setPublisher(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
-                        Язык метаданных
-                      </label>
-                      <select
-                        value={metaLang}
-                        onChange={(e) => setMetaLang(e.target.value)}
-                        className="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/10 text-white text-sm"
-                      >
-                        <option value="Русский">Русский</option>
-                        <option value="English">English</option>
-                        <option value="Instrumental">Instrumental</option>
-                      </select>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                      Язык метаданных
+                    </label>
+                    <select
+                      value={metaLang}
+                      onChange={(e) => setMetaLang(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/10 text-white text-sm"
+                    >
+                      <option value="Русский">Русский</option>
+                      <option value="English">English</option>
+                      <option value="Instrumental">Instrumental</option>
+                    </select>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

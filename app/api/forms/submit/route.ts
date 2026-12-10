@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       name: body.track_name.trim(),
       subname: body.subtitle?.trim() || "",
       meta_lang: body.meta_lang?.trim() || "Русский",
-      publisher: body.publisher?.trim() || "Team i8 Music",
+      publisher: body.publisher?.trim() || "CXRNER MUSIC",
       copyright_c: body.copyright_c?.trim() || `© ${new Date().getFullYear()} ${body.artist_name.trim()}`,
       copyright_p: body.copyright_p?.trim() || `℗ ${new Date().getFullYear()} ${body.artist_name.trim()}`,
       has_lyrics: body.has_words === false ? "Нет, это инструментал" : "Да",
