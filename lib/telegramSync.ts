@@ -188,6 +188,97 @@ export async function unpinTelegramChatMessage(
 
 export function buildTelegramCardText(opts: SyncMessageOptions): string {
   const p = opts.payload || {};
+  if (p.release_version === "4.0" || Array.isArray(p.tracks)) {
+    const tracks = Array.isArray(p.tracks) ? p.tracks : [];
+    const artists = Array.isArray(p.artists) ? p.artists : [];
+    const contribs = Array.isArray(p.contributors) ? p.contributors : [];
+    const ai = p.ai_usage && typeof p.ai_usage === "object" ? p.ai_usage : {};
+    const mat = p.materials && typeof p.materials === "object" ? p.materials : {};
+    const manifest = Array.isArray(p.files_manifest) ? p.files_manifest : [];
+    const primary = artists[0] || {};
+    const byRole = (role: string) =>
+      contribs
+        .filter((c: any) => Array.isArray(c.roles) && c.roles.includes(role))
+        .map((c: any) => c.full_name)
+        .join(", ") || "—";
+    const statusMap: Record<string, string> = {
+      pending: "🟡 Ожидает модерации",
+      approved: "🟢 Принята",
+      published: "🚀 Опубликована",
+      needs_fix: "🟡 Запрошены исправления",
+      needfix: "🟡 Запрошены исправления",
+      rejected: "🔴 Отклонена",
+    };
+    const stLabel = statusMap[opts.status] || "🟡 Ожидает модерации";
+    const trackBlock = tracks
+      .map(
+        (t: any, i: number) =>
+          `${i + 1}. <b>${esc(t.title || "Track")}</b>${t.subname ? ` (${esc(t.subname)})` : ""}\n    Версия: ${esc(t.version || "Original")}\n    Explicit: ${t.explicit ? "Да" : "Нет"}\n    Язык: ${esc(t.lang || p.meta_lang || "Русский")}\n    ISRC: ${esc(t.isrc || "ожидает присвоения")}`,
+      )
+      .join("\n");
+    const proofs = manifest.filter((f: any) => f.file_type === "proof").length;
+    const hasLyrics = Boolean(mat.lyrics_text || mat.lyrics_file_id || manifest.some((f: any) => f.file_type === "lyrics" || f.file_type === "ttml"));
+    const hasKaraoke = Boolean(mat.karaoke_file_id || manifest.some((f: any) => f.file_type === "karaoke"));
+    const hasVideo = Boolean(mat.videoshot_file_id || manifest.some((f: any) => f.file_type === "videoshot"));
+    const transfer =
+      p.transfer_method === "cloud"
+        ? `Облачная папка: ${esc(p.cloud_url || p.link || "—")}`
+        : "Загрузка через веб-интерфейс CXRNER MUSIC (оригиналы без сжатия).";
+
+    return [
+      `🎵 <b>НОВАЯ ЗАЯВКА НА РЕЛИЗ</b>`,
+      ``,
+      `━━━━━━━━━━━━━━━━`,
+      ``,
+      `📀 <b>РЕЛИЗ</b>`,
+      `Название: <b>${esc(opts.trackName || p.name || "—")}</b>`,
+      `Саб-название: ${esc(p.subname || "Original")}`,
+      `Тип: ${esc(opts.releaseType || p.type || "Single")}`,
+      `Дата выхода: ${esc(p.date || "—")}`,
+      `Жанр: ${esc(opts.genre || p.genre || "—")}`,
+      `Язык: ${esc(p.meta_lang || "Русский")}`,
+      `Publisher: ${esc(p.publisher || "Team i8 Music")}`,
+      ``,
+      `👤 <b>АРТИСТЫ</b>`,
+      `Основной артист: <b>${esc(primary.stage_name || opts.artistName || p.nick || "—")}</b>`,
+      primary.full_name ? `ФИО: ${esc(primary.full_name)}` : "",
+      primary.yandex_url ? `Яндекс Музыка: ${esc(primary.yandex_url)}` : "",
+      ``,
+      `✍️ <b>АВТОРЫ</b>`,
+      `Композитор: ${esc(byRole("composer"))}`,
+      `Автор слов: ${esc(byRole("lyricist"))}`,
+      `Продюсер: ${esc(byRole("producer"))}`,
+      ``,
+      `🎧 <b>ТРЕКЛИСТ</b>`,
+      ``,
+      trackBlock || "—",
+      ``,
+      `🤖 <b>ИСПОЛЬЗОВАНИЕ ИИ</b>`,
+      `Обработка: ${ai.processing ? "Да" : "Нет"}`,
+      `Вокал: ${ai.vocals ? "Да" : "Нет"}`,
+      `Создание бита: ${ai.beatmaking ? "Да" : "Нет"}`,
+      `Полная генерация: ${ai.full_generation ? "Да" : "Нет"}`,
+      ``,
+      `📦 <b>ДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ</b>`,
+      `Текст песни: ${hasLyrics ? "Прикреплён" : "Нет"}`,
+      `Караоке: ${hasKaraoke ? "Прикреплён" : "Нет"}`,
+      `Видео-шот: ${hasVideo ? "Прикреплён" : "Нет"}`,
+      `Доказательства прав: ${proofs > 0 ? `Прикреплены (${proofs})` : "Нет"}`,
+      ``,
+      `📁 <b>СПОСОБ ПЕРЕДАЧИ</b>`,
+      transfer,
+      ``,
+      `━━━━━━━━━━━━━━━━`,
+      ``,
+      `👤 Заявитель: ${esc(p.tg || opts.artistName || "—")}`,
+      `🆔 ID заявки: <code>${esc(p.release_code || opts.formId)}</code>`,
+      ``,
+      `Статус: ${stLabel}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
   const meta = getStatusMeta(opts.status);
 
   const statusHeader = `${meta.emoji} <b>СТАТУС: ${esc(meta.label.toUpperCase())}</b>`;
@@ -253,6 +344,48 @@ export function buildTelegramCardText(opts: SyncMessageOptions): string {
   }
 
   return lines.join("\n");
+}
+
+export async function sendTelegramDocumentsForRelease(
+  token: string,
+  chatId: string | number,
+  payload: Record<string, any>,
+  cardMessageId: number
+): Promise<{ delivered: number; failed: number }> {
+  const manifest = Array.isArray(payload?.files_manifest) ? payload.files_manifest : [];
+  if (!token || !manifest.length) return { delivered: 0, failed: 0 };
+  const order: Record<string, number> = { cover: 1, wav: 2, proof: 3, videoshot: 4, karaoke: 5, ttml: 6, lyrics: 7, snippet: 8, other: 9 };
+  const sorted = [...manifest]
+    .filter((f) => f.public_url || f.telegram_file_id)
+    .sort((a, b) => (order[a.file_type] || 99) - (order[b.file_type] || 99) || Number(a.track_index || 0) - Number(b.track_index || 0));
+
+  let delivered = 0;
+  let failed = 0;
+  for (const item of sorted) {
+    const doc = item.telegram_file_id || item.public_url;
+    const caption =
+      item.file_type === "cover"
+        ? `🖼 <b>ОБЛОЖКА</b>\n${esc(payload.name || "Release")}\n3000×3000 JPG`
+        : item.file_type === "wav"
+          ? `🎧 <b>WAV - TRACK ${String(Number(item.track_index || 0) + 1).padStart(2, "0")}</b>\n${esc(item.original_filename || "audio.wav")}`
+          : item.file_type === "proof"
+            ? `🖥 <b>ДОКАЗАТЕЛЬСТВО АВТОРСТВА</b>\n${esc(item.original_filename || "proof")}`
+            : `📄 <b>${esc(String(item.file_type || "FILE").toUpperCase())}</b>\n${esc(item.original_filename || "")}`;
+    try {
+      const res = await tgPostJson(token, "sendDocument", {
+        chat_id: chatId,
+        document: doc,
+        caption,
+        parse_mode: "HTML",
+        reply_to_message_id: cardMessageId,
+      });
+      if (res.ok) delivered += 1;
+      else failed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { delivered, failed };
 }
 
 export function buildTelegramKeyboard(

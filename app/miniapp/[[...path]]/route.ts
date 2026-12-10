@@ -64,7 +64,7 @@ function cacheControlFor(filePath: string) {
 
 type RouteParams = { path?: string[] };
 
-export async function GET(_: Request, ctx: { params: Promise<RouteParams> | RouteParams }) {
+export async function GET(_: Request, ctx: { params: Promise<RouteParams> }) {
   const resolvedParams = await ctx.params;
   const filePath = await resolveMiniappFile(resolvedParams?.path || []);
   if (!filePath) {

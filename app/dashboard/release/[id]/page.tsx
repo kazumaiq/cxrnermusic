@@ -288,8 +288,41 @@ export default async function ReleaseDetailsPage({ params }: PageProps) {
                 <span className="text-white/40 block">Telegram артиста:</span>
                 <span className="text-aqua font-semibold">{payload.tg || payload.contact_telegram || "—"}</span>
               </div>
+              {payload.release_code && (
+                <div>
+                  <span className="text-white/40 block">ID заявки:</span>
+                  <span className="text-white font-mono">{payload.release_code}</span>
+                </div>
+              )}
+              {payload.publisher && (
+                <div>
+                  <span className="text-white/40 block">Publisher:</span>
+                  <span className="text-white font-semibold">{payload.publisher}</span>
+                </div>
+              )}
             </div>
           </div>
+
+          {Array.isArray(payload.tracks) && payload.tracks.length > 0 && (
+            <div className="md:col-span-2 glass-panel rounded-2xl p-6 border border-white/10 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-aqua">
+                Треклист ({payload.tracks.length})
+              </h3>
+              <div className="space-y-2 text-xs">
+                {payload.tracks.map((t: any, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-black/40 border border-white/10">
+                    <div>
+                      <span className="text-white font-semibold">{idx + 1}. {t.title}</span>
+                      <span className="text-white/50 ml-2">({t.version || "Original"})</span>
+                    </div>
+                    <div className="text-white/60 font-mono">
+                      {t.explicit ? "18+ • " : ""}{t.isrc || "ISRC ожидает"}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Promo Text (Full width if present) */}
           {(payload.promo || payload.promo_text) && payload.promo !== "." && (

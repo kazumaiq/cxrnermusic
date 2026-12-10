@@ -10,6 +10,7 @@ import Container from "../../components/Container";
 import SoundScannerLab from "../../components/SoundScannerLab";
 import confetti from "canvas-confetti";
 import { playClickSound, playHoverSound, playReleaseChime } from "../../lib/soundFX";
+import { validateCoverBytes, validateProofBytes, validateWavBytes } from "../../lib/fileValidator";
 import {
   Sparkles,
   ArrowRight,
@@ -74,6 +75,86 @@ export default function SubmitReleasePage() {
 
   const [contactTelegram, setContactTelegram] = useState("");
   const [agreementChecked, setAgreementChecked] = useState(true);
+
+  // CXRNER 4.0 Distribution State
+  const [transferMethod, setTransferMethod] = useState<"cloud" | "telegram">("cloud");
+  const [metaLang, setMetaLang] = useState("Русский");
+  const [publisher, setPublisher] = useState("Team i8 Music");
+  const [composer, setComposer] = useState("");
+  const [lyricist, setLyricist] = useState("");
+  const [producer, setProducer] = useState("");
+  const [aiUsage, setAiUsage] = useState({
+    processing: false,
+    vocals: false,
+    beatmaking: false,
+    full_generation: false,
+  });
+  const [tracks4, setTracks4] = useState<Array<{ title: string; version: string; explicit: boolean; is_instrumental: boolean; wav_status?: string }>>([
+    { title: "", version: "Original", explicit: false, is_instrumental: false },
+  ]);
+  const [filesManifest, setFilesManifest] = useState<any[]>([]);
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+
+  const uploadValidatedFile = async (file: File, kind: "cover" | "wav" | "proof", trackIndex?: number) => {
+    setError(null);
+    setUploadMsg(`Проверка ${file.name}...`);
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    if (kind === "cover") {
+      const c = validateCoverBytes(bytes, file.size);
+      if (!c.ok) { setUploadMsg(null); setError(`Обложка: ${c.error || "неверный формат"}`); return; }
+    } else if (kind === "wav") {
+      const w = validateWavBytes(bytes, file.size);
+      if (!w.ok) { setUploadMsg(null); setError(`WAV: ${w.error || "неверный формат"}`); return; }
+    } else if (kind === "proof") {
+      const p = validateProofBytes(bytes);
+      if (!p.ok) { setUploadMsg(null); setError(`Доказательство: ${p.error}`); return; }
+    }
+
+    let token = "";
+    try {
+      const { createClient } = await import("@supabase/supabase-js");
+      const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || "", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "");
+      const { data } = await sb.auth.getSession();
+      token = data.session?.access_token || "";
+    } catch {}
+
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("kind", kind);
+    fd.append("folder", "release-materials");
+    setUploadMsg(`Загрузка ${file.name}...`);
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: fd,
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) {
+      setUploadMsg(null);
+      setError(json.error || "Ошибка загрузки файла");
+      return;
+    }
+    const item = {
+      id: `${kind}_${trackIndex ?? 0}_${Date.now()}`,
+      file_type: kind,
+      track_index: trackIndex ?? null,
+      original_filename: json.original_filename || file.name,
+      mime_type: json.mime_type || file.type,
+      file_size: json.file_size || file.size,
+      public_url: json.url,
+      storage_path: json.storage_path,
+      upload_method: "telegram",
+      validation_status: json.validation_status || "passed",
+      validation_meta: json.validation_meta || {},
+    };
+    setFilesManifest((prev) => [...prev.filter((x) => !(x.file_type === kind && x.track_index === (trackIndex ?? null))), item]);
+    if (kind === "cover" && json.url) setCoverLink(json.url);
+    if (kind === "wav" && trackIndex !== undefined) {
+      setTracks4((prev) => prev.map((t, i) => (i === trackIndex ? { ...t, wav_status: `✅ ${file.name}` } : t)));
+    }
+    setUploadMsg(`✅ ${file.name} проверен и загружен`);
+  };
 
   // Status
   const [loading, setLoading] = useState(false);
@@ -238,8 +319,12 @@ export default function SubmitReleasePage() {
       return true;
     }
     if (step === 2) {
-      if (!filesLink.trim()) {
-        setError("Укажите ссылку на аудиофайлы (Яндекс Диск, Google Drive, Облако Mail).");
+      if (transferMethod === "cloud" && !filesLink.trim()) {
+        setError("Укажите ссылку на облачную папку (Яндекс Диск, Google Drive) или выберите прямую загрузку файлов.");
+        return false;
+      }
+      if (transferMethod === "telegram" && filesManifest.length === 0 && !filesLink.trim()) {
+        setError("Загрузите хотя бы обложку/WAV или переключитесь на облачную ссылку.");
         return false;
       }
       return true;
@@ -295,6 +380,11 @@ export default function SubmitReleasePage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          release_version: "4.0",
+          transfer_method: transferMethod,
+          cloud_url: filesLink.trim() || null,
+          meta_lang: metaLang,
+          publisher: publisher.trim() || "Team i8 Music",
           artist_name: artistName.trim(),
           track_name: trackName.trim(),
           genre: genre.trim(),
@@ -308,11 +398,42 @@ export default function SubmitReleasePage() {
           subtitle: subtitle.trim() || null,
           has_words: hasWords === "yes",
           artist_full_name: artistFullName.trim() || null,
-          version: version.trim() || "Оригинал",
+          version: version.trim() || "Original",
           yandex_card_link: yandexCardLink.trim() || null,
           has_explicit: hasExplicit === "yes",
           comment: comment.trim() || null,
           contact_telegram: formattedTg,
+          tracks: tracks4.map((t, idx) => ({
+            track_number: idx + 1,
+            title: t.title.trim() || trackName.trim(),
+            version: t.version || "Original",
+            explicit: t.explicit || hasExplicit === "yes",
+            has_vocals: !t.is_instrumental && hasWords === "yes",
+            is_instrumental: t.is_instrumental || hasWords === "no",
+            lang: metaLang,
+            genre: genre.trim(),
+          })),
+          artists: [
+            {
+              stage_name: artistName.trim(),
+              full_name: artistFullName.trim() || "",
+              yandex_url: yandexCardLink.trim() || "",
+              is_primary: true,
+            },
+          ],
+          contributors: [
+            ...(composer.trim() ? [{ full_name: composer.trim(), roles: ["composer"] }] : []),
+            ...(lyricist.trim() ? [{ full_name: lyricist.trim(), roles: ["lyricist"] }] : []),
+            ...(producer.trim() ? [{ full_name: producer.trim(), roles: ["producer"] }] : []),
+          ],
+          ai_usage: aiUsage,
+          files_manifest: filesManifest,
+          rights: {
+            audio_rights: agreementChecked,
+            cover_rights: agreementChecked,
+            authorship_confirmed: agreementChecked,
+            offer_accepted: agreementChecked,
+          },
         }),
       });
 
@@ -628,13 +749,117 @@ export default function SubmitReleasePage() {
               {currentStep === 2 && (
                 <div className="space-y-5 animate-in fade-in duration-300">
                   <div className="p-4 rounded-2xl bg-neon/10 border border-neon/30 text-xs leading-relaxed text-white/80">
-                    <p className="font-semibold text-whiteSoft mb-1">Требования к аудиоматериалам:</p>
+                    <p className="font-semibold text-whiteSoft mb-1">CXRNER MUSIC 4.0 — Передача материалов:</p>
                     <ul className="list-disc pl-4 space-y-1 text-white/70">
-                      <li>Формат аудио: <strong>WAV 16/24 bit, 44.1/48 kHz</strong> (или FLAC).</li>
-                      <li>Скриншот открытого проекта в DAW (FL Studio, Ableton, Logic и др.) подтверждает ваше авторство.</li>
-                      <li>Загрузите файлы на Яндекс Диск или Google Drive и откройте общий доступ по ссылке.</li>
+                      <li>Обложка: строго <strong>JPG 3000×3000 px</strong> до 20 МБ без сжатия.</li>
+                      <li>Аудио: <strong>WAV 44100 Hz / 16 bit / Stereo</strong>.</li>
+                      <li>Доказательства авторства: скриншот проекта в DAW (PNG/JPG).</li>
                     </ul>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setTransferMethod("cloud")}
+                      className={`p-3 rounded-xl border text-xs font-bold transition ${transferMethod === "cloud" ? "border-white bg-white/10 text-white" : "border-white/10 bg-black/40 text-white/60"}`}
+                    >
+                      ☁️ Облачная папка (GDrive / Яндекс)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTransferMethod("telegram")}
+                      className={`p-3 rounded-xl border text-xs font-bold transition ${transferMethod === "telegram" ? "border-white bg-white/10 text-white" : "border-white/10 bg-black/40 text-white/60"}`}
+                    >
+                      📤 Прямая загрузка оригиналов
+                    </button>
+                  </div>
+
+                  {uploadMsg && (
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+                      {uploadMsg}
+                    </div>
+                  )}
+
+                  {transferMethod === "telegram" && (
+                    <div className="space-y-4 p-4 rounded-2xl bg-black/40 border border-white/10">
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                          Обложка (JPG 3000×3000 px) *
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/jpeg"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) uploadValidatedFile(f, "cover");
+                          }}
+                          className="w-full text-xs text-white/80 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-white/10 file:text-white"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-white/70">Треклист и WAV-файлы</span>
+                          <button
+                            type="button"
+                            onClick={() => setTracks4((p) => [...p, { title: "", version: "Original", explicit: false, is_instrumental: false }])}
+                            className="px-3 py-1 rounded-full bg-white/10 text-[11px] text-white hover:bg-white/20"
+                          >
+                            + Добавить трек
+                          </button>
+                        </div>
+                        {tracks4.map((t, idx) => (
+                          <div key={idx} className="p-3 rounded-xl bg-black/50 border border-white/10 space-y-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <input
+                                type="text"
+                                value={t.title || (idx === 0 ? trackName : "")}
+                                onChange={(e) => setTracks4((p) => p.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))}
+                                placeholder={`Название трека №${idx + 1}`}
+                                className="px-3 py-2 rounded-lg bg-black/60 border border-white/10 text-xs text-white"
+                              />
+                              <select
+                                value={t.version}
+                                onChange={(e) => setTracks4((p) => p.map((x, i) => (i === idx ? { ...x, version: e.target.value } : x)))}
+                                className="px-3 py-2 rounded-lg bg-black/60 border border-white/10 text-xs text-white"
+                              >
+                                <option value="Original">Original</option>
+                                <option value="Remix">Remix</option>
+                                <option value="Slowed">Slowed</option>
+                                <option value="Speed Up">Speed Up</option>
+                                <option value="Instrumental">Instrumental</option>
+                              </select>
+                            </div>
+                            <input
+                              type="file"
+                              accept=".wav,audio/wav"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) uploadValidatedFile(f, "wav", idx);
+                              }}
+                              className="w-full text-xs text-white/70 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-white/10 file:text-white"
+                            />
+                            {t.wav_status && <p className="text-[11px] text-emerald-300">{t.wav_status}</p>}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                          Скриншот проекта DAW (доказательство авторства PNG/JPG)
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) uploadValidatedFile(f, "proof");
+                          }}
+                          className="w-full text-xs text-white/80 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-white/10 file:text-white"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Pro Audio Ingestion & Local Waveform Diagnostics */}
                   <div className="p-4 sm:p-5 rounded-2xl border border-[#B46BFF]/30 bg-[#160B28]/40 space-y-3">
@@ -693,7 +918,7 @@ export default function SubmitReleasePage() {
                       value={filesLink}
                       onChange={(e) => setFilesLink(e.target.value)}
                       placeholder="https://disk.yandex.ru/d/... или Google Drive"
-                      required
+                      required={transferMethod === "cloud"}
                       className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:border-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none transition"
                     />
                   </div>
@@ -801,6 +1026,68 @@ export default function SubmitReleasePage() {
                       onChange={(e) => setReleaseDate(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:border-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none transition"
                     />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                        Music Publisher
+                      </label>
+                      <input
+                        type="text"
+                        value={publisher}
+                        onChange={(e) => setPublisher(e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                        Язык метаданных
+                      </label>
+                      <select
+                        value={metaLang}
+                        onChange={(e) => setMetaLang(e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl bg-black/60 border border-white/10 text-white text-sm"
+                      >
+                        <option value="Русский">Русский</option>
+                        <option value="English">English</option>
+                        <option value="Instrumental">Instrumental</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      value={composer}
+                      onChange={(e) => setComposer(e.target.value)}
+                      placeholder="ФИО композитора"
+                      className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={lyricist}
+                      onChange={(e) => setLyricist(e.target.value)}
+                      placeholder="ФИО автора слов"
+                      className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={producer}
+                      onChange={(e) => setProducer(e.target.value)}
+                      placeholder="ФИО продюсера"
+                      className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-white/70">Использование искусственного интеллекта (ИИ)</p>
+                    <div className="grid grid-cols-2 gap-2 text-xs text-white/80">
+                      <label className="flex items-center gap-2"><input type="checkbox" checked={aiUsage.processing} onChange={(e) => setAiUsage((p) => ({ ...p, processing: e.target.checked }))} /> ИИ в обработке</label>
+                      <label className="flex items-center gap-2"><input type="checkbox" checked={aiUsage.vocals} onChange={(e) => setAiUsage((p) => ({ ...p, vocals: e.target.checked }))} /> ИИ в вокале</label>
+                      <label className="flex items-center gap-2"><input type="checkbox" checked={aiUsage.beatmaking} onChange={(e) => setAiUsage((p) => ({ ...p, beatmaking: e.target.checked }))} /> ИИ при создании бита</label>
+                      <label className="flex items-center gap-2"><input type="checkbox" checked={aiUsage.full_generation} onChange={(e) => setAiUsage((p) => ({ ...p, full_generation: e.target.checked }))} /> Полная генерация ИИ</label>
+                    </div>
                   </div>
 
                   <div>
