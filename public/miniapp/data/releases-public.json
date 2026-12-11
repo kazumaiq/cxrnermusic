@@ -1,0 +1,26 @@
+{
+  "updated_at": "2026-12-11T14:41:44.960Z",
+  "users": {
+    "999": [
+      {
+        "id": 0,
+        "type": "Single",
+        "name": "Midnight Signal",
+        "subname": "",
+        "nick": "kazumaiq",
+        "date": "23.02.2027",
+        "genre": "Phonk",
+        "status": "on_upload",
+        "status_raw": "on_upload",
+        "submission_time": "2026-12-11T14:32:49.643Z",
+        "moderation_time": "",
+        "reject_reason": "",
+        "moderator_comment": "",
+        "upc": "",
+        "link_published": "",
+        "source": "telegram",
+        "user_deleted": false
+      }
+    ]
+  }
+}

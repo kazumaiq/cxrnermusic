@@ -806,15 +806,17 @@ export default function SubmitReleasePage() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-wider text-white/70">Треклист и WAV-файлы</span>
-                          <button
-                            type="button"
-                            onClick={() => setTracks4((p) => [...p, { title: "", version: "Original", explicit: false, is_instrumental: false }])}
-                            className="px-3 py-1 rounded-full bg-white/10 text-[11px] text-white hover:bg-white/20"
-                          >
-                            + Добавить трек
-                          </button>
+                          {releaseType !== "single" && (
+                            <button
+                              type="button"
+                              onClick={() => setTracks4((p) => [...p, { title: "", version: "Original", explicit: false, is_instrumental: false }])}
+                              className="px-3 py-1 rounded-full bg-white/10 text-[11px] text-white hover:bg-white/20"
+                            >
+                              + Добавить трек
+                            </button>
+                          )}
                         </div>
-                        {tracks4.map((t, idx) => (
+                        {(releaseType === "single" ? tracks4.slice(0, 1) : tracks4).map((t, idx) => (
                           <div key={idx} className="p-3 rounded-xl bg-black/50 border border-white/10 space-y-2">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <input
