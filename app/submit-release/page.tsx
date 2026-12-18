@@ -44,8 +44,9 @@ const genres = [
 ];
 
 const releaseTypes = [
-  { id: "single", label: "Сингл (1 трек)" },
-  { id: "album", label: "Альбом / EP (2+ треков)" },
+  { id: "single", label: "Single (1 трек)" },
+  { id: "ep", label: "EP (2–6 треков)" },
+  { id: "album", label: "Album (7+ треков)" },
 ];
 
 const DRAFT_KEY = "cxrner_release_draft_v2";
@@ -55,7 +56,7 @@ export default function SubmitReleasePage() {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
   // Form State
-  const [releaseType, setReleaseType] = useState<"single" | "album">("single");
+  const [releaseType, setReleaseType] = useState<"single" | "ep" | "album">("single");
   const [artistName, setArtistName] = useState("");
   const [artistFullName, setArtistFullName] = useState("");
   const [trackName, setTrackName] = useState("");
@@ -322,9 +323,17 @@ export default function SubmitReleasePage() {
         setError("Укажите ссылку на облачную папку (Яндекс Диск, Google Drive) или выберите прямую загрузку файлов.");
         return false;
       }
-      if (transferMethod === "telegram" && filesManifest.length === 0 && !filesLink.trim()) {
-        setError("Загрузите хотя бы обложку/WAV или переключитесь на облачную ссылку.");
-        return false;
+      if (transferMethod === "telegram") {
+        if (!filesManifest.some((f) => f.file_type === "cover")) {
+          setError("Загрузите обложку (JPG 3000×3000 px) или переключитесь на облачную ссылку.");
+          return false;
+        }
+        const activeTracks = releaseType === "single" ? tracks4.slice(0, 1) : tracks4;
+        const wavCount = filesManifest.filter((f) => f.file_type === "wav").length;
+        if (wavCount < activeTracks.length) {
+          setError("Загрузите WAV-файл (44100 Hz / 16 bit / Stereo) для каждого трека.");
+          return false;
+        }
       }
       return true;
     }
@@ -402,7 +411,7 @@ export default function SubmitReleasePage() {
           has_explicit: hasExplicit === "yes",
           comment: comment.trim() || null,
           contact_telegram: formattedTg,
-          tracks: tracks4.map((t, idx) => ({
+          tracks: (releaseType === "single" ? tracks4.slice(0, 1) : tracks4).map((t, idx) => ({
             track_number: idx + 1,
             title: t.title.trim() || trackName.trim(),
             version: t.version || "Original",
@@ -631,7 +640,7 @@ export default function SubmitReleasePage() {
                     <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
                       Тип релиза
                     </label>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-3">
                       {releaseTypes.map((t) => (
                         <button
                           key={t.id}
@@ -847,6 +856,24 @@ export default function SubmitReleasePage() {
                               }}
                               className="w-full text-xs text-white/70 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-white/10 file:text-white"
                             />
+                            <div className="flex flex-wrap gap-4 text-[11px] text-white/75 pt-1">
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={t.explicit}
+                                  onChange={(e) => setTracks4((p) => p.map((x, i) => (i === idx ? { ...x, explicit: e.target.checked } : x)))}
+                                />
+                                Explicit (18+)
+                              </label>
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={t.is_instrumental}
+                                  onChange={(e) => setTracks4((p) => p.map((x, i) => (i === idx ? { ...x, is_instrumental: e.target.checked } : x)))}
+                                />
+                                Инструментал (без вокала)
+                              </label>
+                            </div>
                             {t.wav_status && <p className="text-[11px] text-emerald-300">{t.wav_status}</p>}
                           </div>
                         ))}
@@ -948,13 +975,22 @@ export default function SubmitReleasePage() {
                     <label className="block text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
                       Ссылка на карточку Яндекс Музыки (если уже есть)
                     </label>
-                    <input
-                      type="url"
-                      value={yandexCardLink}
-                      onChange={(e) => setYandexCardLink(e.target.value)}
-                      placeholder="https://music.yandex.ru/artist/..."
-                      className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:border-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none transition"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={yandexCardLink}
+                        onChange={(e) => setYandexCardLink(e.target.value)}
+                        placeholder="https://music.yandex.ru/artist/... или нажмите кнопку справа"
+                        className="w-full px-4 py-3 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:border-white/50 focus:ring-1 focus:ring-white/20 focus:outline-none transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setYandexCardLink("Создать новую карточку")}
+                        className="px-3 py-2 rounded-xl border border-white/20 bg-white/5 text-xs text-white whitespace-nowrap hover:bg-white/10"
+                      >
+                        🆕 Новая карточка
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1051,28 +1087,46 @@ export default function SubmitReleasePage() {
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <input
-                      type="text"
-                      value={composer}
-                      onChange={(e) => setComposer(e.target.value)}
-                      placeholder="ФИО композитора"
-                      className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={lyricist}
-                      onChange={(e) => setLyricist(e.target.value)}
-                      placeholder="ФИО автора слов"
-                      className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={producer}
-                      onChange={(e) => setProducer(e.target.value)}
-                      placeholder="ФИО продюсера"
-                      className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
-                    />
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-white/70">Авторы релиза</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fio = artistFullName.trim() || artistName.trim();
+                          if (!fio) return;
+                          setComposer(fio);
+                          setLyricist(fio);
+                          setProducer(fio);
+                        }}
+                        className="px-3 py-1 rounded-full bg-white/10 text-[11px] text-white hover:bg-white/20"
+                      >
+                        ⚡ Я — единственный автор
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <input
+                        type="text"
+                        value={composer}
+                        onChange={(e) => setComposer(e.target.value)}
+                        placeholder="ФИО композитора"
+                        className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={lyricist}
+                        onChange={(e) => setLyricist(e.target.value)}
+                        placeholder="ФИО автора слов"
+                        className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={producer}
+                        onChange={(e) => setProducer(e.target.value)}
+                        placeholder="ФИО продюсера"
+                        className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-xs"
+                      />
+                    </div>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">

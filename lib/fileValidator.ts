@@ -84,7 +84,8 @@ export function validateCoverBytes(view: Uint8Array, fileSizeBytes: number): Val
 }
 
 export function validateWavBytes(view: Uint8Array, fileSizeBytes: number): ValidationResult {
-  if (view.length < 44 || ascii(view, 0, 4) !== "RIFF" || ascii(view, 8, 4) !== "WAVE") {
+  const head4 = view.length >= 12 ? ascii(view, 0, 4) : "";
+  if (view.length < 44 || (head4 !== "RIFF" && head4 !== "RF64") || ascii(view, 8, 4) !== "WAVE") {
     return { ok: false, error: "Файл не является корректным WAV (RIFF/WAVE)." };
   }
 
@@ -121,7 +122,7 @@ export function validateWavBytes(view: Uint8Array, fileSizeBytes: number): Valid
       };
     }
     const advance = 8 + chunkSize + (chunkSize % 2);
-    if (advance <= 8) break;
+    if (advance < 8) break;
     offset += advance;
   }
 
